@@ -1,7 +1,8 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { PostList } from '../../../core/models/blog.models';
+import { SeoService } from '../../../core/services/seo.service';
 
 @Component({
   selector: 'app-post-card',
@@ -11,10 +12,10 @@ import { PostList } from '../../../core/models/blog.models';
     <article class="glass-card post-card">
       <!-- Cover Image -->
       <div class="card-media">
-        <img [src]="post.coverImage" [alt]="post.title" loading="lazy" />
-        <div class="category-badge" [style.background-color]="post.categoryColor || '#6366f1'">
+        <img [src]="mediaUrl(post.coverImage)" [alt]="post.title" loading="lazy" />
+        <a [routerLink]="['/category', post.categorySlug]" class="category-badge" [style.background-color]="post.categoryColor || '#6366f1'">
           {{ post.categoryName }}
-        </div>
+        </a>
       </div>
 
       <!-- Content -->
@@ -153,5 +154,11 @@ import { PostList } from '../../../core/models/blog.models';
   `]
 })
 export class PostCardComponent {
+  private seoService = inject(SeoService);
+
   @Input({ required: true }) post!: PostList;
+
+  mediaUrl(path: string): string {
+    return this.seoService.resolveMediaUrl(path) || 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1200&q=80';
+  }
 }

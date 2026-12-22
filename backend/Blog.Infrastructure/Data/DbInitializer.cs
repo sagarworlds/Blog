@@ -1,25 +1,70 @@
+using System.Data.Common;
 using Blog.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace Blog.Infrastructure.Data;
 
 public static class DbInitializer
 {
-    public static async Task SeedAsync(BlogDbContext context)
+    public static async Task SeedAsync(
+        BlogDbContext context,
+        IConfiguration? configuration = null,
+        ILogger? logger = null,
+        bool isDevelopment = true,
+        bool useMigrations = true)
     {
-        await context.Database.EnsureCreatedAsync();
+        if (useMigrations && context.Database.IsRelational() && context.Database.IsSqlServer())
+        {
+            var migrations = context.Database.GetMigrations().ToList();
+            if (migrations.Count > 0)
+            {
+                await BaselineEnsureCreatedDatabaseIfNeededAsync(context, migrations[0], logger);
+                await context.Database.MigrateAsync();
+            }
+            else
+            {
+                await context.Database.EnsureCreatedAsync();
+            }
+        }
+        else
+        {
+            await context.Database.EnsureCreatedAsync();
+        }
 
         if (await context.Users.AnyAsync())
         {
             return; // DB has been seeded
         }
 
-        // 1. Create Default Admin User
+        // 1. Create Default Admin User (configured via environment / User Secrets in production)
+        var adminEmail = configuration?["AdminSeed:Email"];
+        var adminPassword = configuration?["AdminSeed:Password"];
+
+        if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminPassword))
+        {
+            if (!isDevelopment)
+            {
+                logger?.LogWarning(
+                    "AdminSeed:Email or AdminSeed:Password not configured in non-Development environment. Skipping default admin seeding.");
+                return;
+            }
+
+            adminEmail = string.IsNullOrWhiteSpace(adminEmail) ? "admin@blog.com" : adminEmail;
+            adminPassword = string.IsNullOrWhiteSpace(adminPassword) ? "Admin@123456" : adminPassword;
+            logger?.LogWarning(
+                "Using default development admin credentials ({Email}). Override with AdminSeed:Email / AdminSeed:Password via User Secrets or environment variables.",
+                adminEmail);
+        }
+
         var adminUser = new User
         {
             Username = "admin",
-            Email = "admin@blog.com",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@123456"),
+            Email = adminEmail.Trim().ToLowerInvariant(),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword),
             Role = "Admin",
             FullName = "Alexander Wright",
             Bio = "Senior Software Architect & Tech Writer specializing in Modern Web Technologies, .NET Core, and Cloud Architecture.",
@@ -77,9 +122,9 @@ public static class DbInitializer
                 IsFeatured = true,
                 ViewCount = 1420,
                 ReadingTimeMinutes = 6,
-                MetaTitle = "Building High-Performance Web APIs with .NET 10 & EF Core | TechBlog",
+                MetaTitle = "Building High-Performance Web APIs with .NET 10 & EF Core",
                 MetaDescription = "Comprehensive guide on building lightning-fast Web APIs with .NET 10, EF Core, and MS SQL Server clean architecture.",
-                CategoryId = categories[1].Id, // .NET & C#
+                CategoryId = categories[1].Id,
                 AuthorId = adminUser.Id,
                 CreatedAt = DateTime.UtcNow.AddDays(-10),
                 PublishedAt = DateTime.UtcNow.AddDays(-10)
@@ -109,9 +154,9 @@ increment() {
                 IsFeatured = true,
                 ViewCount = 980,
                 ReadingTimeMinutes = 5,
-                MetaTitle = "Mastering Angular Signals and Standalone Architecture | TechBlog",
+                MetaTitle = "Mastering Angular Signals and Standalone Architecture",
                 MetaDescription = "Learn how Angular Signals and Standalone Components streamline state management and DOM rendering speed.",
-                CategoryId = categories[0].Id, // Web Development
+                CategoryId = categories[0].Id,
                 AuthorId = adminUser.Id,
                 CreatedAt = DateTime.UtcNow.AddDays(-5),
                 PublishedAt = DateTime.UtcNow.AddDays(-5)
@@ -134,9 +179,9 @@ increment() {
                 IsFeatured = false,
                 ViewCount = 640,
                 ReadingTimeMinutes = 4,
-                MetaTitle = "SEO Optimization Strategies for Modern SPAs | TechBlog",
+                MetaTitle = "SEO Optimization Strategies for Modern SPAs",
                 MetaDescription = "Actionable SEO tactics for Angular and SPA web applications with dynamic meta tags and sitemaps.",
-                CategoryId = categories[2].Id, // Architecture & AI
+                CategoryId = categories[2].Id,
                 AuthorId = adminUser.Id,
                 CreatedAt = DateTime.UtcNow.AddDays(-2),
                 PublishedAt = DateTime.UtcNow.AddDays(-2)
@@ -149,28 +194,86 @@ increment() {
         // 5. Attach Tags to Posts
         var postTags = new List<PostTag>
         {
-            new PostTag { PostId = posts[0].Id, TagId = tags[1].Id }, // .NET 10
-            new PostTag { PostId = posts[0].Id, TagId = tags[2].Id }, // EF Core
-            new PostTag { PostId = posts[0].Id, TagId = tags[3].Id }, // MS SQL
-            new PostTag { PostId = posts[0].Id, TagId = tags[6].Id }, // Clean Architecture
+            new PostTag { PostId = posts[0].Id, TagId = tags[1].Id },
+            new PostTag { PostId = posts[0].Id, TagId = tags[2].Id },
+            new PostTag { PostId = posts[0].Id, TagId = tags[3].Id },
+            new PostTag { PostId = posts[0].Id, TagId = tags[6].Id },
 
-            new PostTag { PostId = posts[1].Id, TagId = tags[0].Id }, // Angular
-            new PostTag { PostId = posts[1].Id, TagId = tags[5].Id }, // TypeScript
+            new PostTag { PostId = posts[1].Id, TagId = tags[0].Id },
+            new PostTag { PostId = posts[1].Id, TagId = tags[5].Id },
 
-            new PostTag { PostId = posts[2].Id, TagId = tags[4].Id }, // SEO
-            new PostTag { PostId = posts[2].Id, TagId = tags[0].Id }  // Angular
+            new PostTag { PostId = posts[2].Id, TagId = tags[4].Id },
+            new PostTag { PostId = posts[2].Id, TagId = tags[0].Id }
         };
         context.PostTags.AddRange(postTags);
 
-        // 6. Add Sample Comments
+        // 6. Add Sample Comments (including one pending moderation example)
         var comments = new List<Comment>
         {
             new Comment { PostId = posts[0].Id, AuthorName = "Sarah Jenkins", AuthorEmail = "sarah@example.com", Content = "Great article! The benchmarks on .NET 10 EF Core compiled queries are super impressive.", CreatedAt = DateTime.UtcNow.AddDays(-8), IsApproved = true },
             new Comment { PostId = posts[0].Id, AuthorName = "Michael Scott", AuthorEmail = "michael@example.com", Content = "Loved the clear explanation of repository patterns with Web API.", CreatedAt = DateTime.UtcNow.AddDays(-7), IsApproved = true },
-            new Comment { PostId = posts[1].Id, AuthorName = "David Chen", AuthorEmail = "david@example.com", Content = "Signals changed how I structure my Angular applications completely. Fantastic writeup!", CreatedAt = DateTime.UtcNow.AddDays(-3), IsApproved = true }
+            new Comment { PostId = posts[1].Id, AuthorName = "David Chen", AuthorEmail = "david@example.com", Content = "Signals changed how I structure my Angular applications completely. Fantastic writeup!", CreatedAt = DateTime.UtcNow.AddDays(-3), IsApproved = true },
+            new Comment { PostId = posts[2].Id, AuthorName = "Elena Rostova", AuthorEmail = "elena@example.com", Content = "Adding SSR and JSON-LD made a huge difference for our search impressions. Would love a follow-up guide!", CreatedAt = DateTime.UtcNow.AddHours(-6), IsApproved = false }
         };
         context.Comments.AddRange(comments);
 
         await context.SaveChangesAsync();
+    }
+
+    private static async Task BaselineEnsureCreatedDatabaseIfNeededAsync(
+        BlogDbContext context,
+        string initialMigrationId,
+        ILogger? logger)
+    {
+        var creator = context.Database.GetService<IRelationalDatabaseCreator>();
+        if (!await creator.ExistsAsync() || !await creator.HasTablesAsync())
+        {
+            return;
+        }
+
+        var appliedMigrations = await context.Database.GetAppliedMigrationsAsync();
+        if (appliedMigrations.Any())
+        {
+            return;
+        }
+
+        // Database already has tables created by EnsureCreatedAsync() without __EFMigrationsHistory.
+        logger?.LogInformation(
+            "Detected existing database created without EF migrations history. Baselining {MigrationId} before applying pending migrations.",
+            initialMigrationId);
+
+        const string sql = """
+            IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+            BEGIN
+                CREATE TABLE [__EFMigrationsHistory] (
+                    [MigrationId] nvarchar(150) NOT NULL,
+                    [ProductVersion] nvarchar(32) NOT NULL,
+                    CONSTRAINT [PK___EFMigrationsHistory] PRIMARY KEY ([MigrationId])
+                );
+            END;
+
+            IF OBJECT_ID(N'[NewsletterSubscribers]') IS NULL
+            BEGIN
+                CREATE TABLE [NewsletterSubscribers] (
+                    [Id] int NOT NULL IDENTITY,
+                    [Email] nvarchar(256) NOT NULL,
+                    [SubscribedAt] datetime2 NOT NULL,
+                    [IsActive] bit NOT NULL,
+                    CONSTRAINT [PK_NewsletterSubscribers] PRIMARY KEY ([Id])
+                );
+                CREATE UNIQUE INDEX [IX_NewsletterSubscribers_Email] ON [NewsletterSubscribers] ([Email]);
+            END;
+
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Posts_IsPublished_PublishedAt' AND object_id = OBJECT_ID(N'[Posts]'))
+                CREATE INDEX [IX_Posts_IsPublished_PublishedAt] ON [Posts] ([IsPublished], [PublishedAt]);
+
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Posts_IsFeatured_IsPublished' AND object_id = OBJECT_ID(N'[Posts]'))
+                CREATE INDEX [IX_Posts_IsFeatured_IsPublished] ON [Posts] ([IsFeatured], [IsPublished]);
+            """;
+        await context.Database.ExecuteSqlRawAsync(sql);
+
+        var efVersion = typeof(DbContext).Assembly.GetName().Version?.ToString(3) ?? "10.0.0";
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"IF NOT EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = {initialMigrationId}) INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion]) VALUES ({initialMigrationId}, {efVersion});");
     }
 }

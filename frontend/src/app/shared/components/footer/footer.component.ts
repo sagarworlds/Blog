@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-footer',
@@ -20,10 +21,10 @@ import { RouterModule } from '@angular/router';
               Your premiere tech publication delivering deep technical insights into .NET 10, EF Core, MS SQL Server, Angular architecture, and high-performance Web APIs.
             </p>
             <div class="social-links">
-              <a href="#" target="_blank"><i class="ri-github-fill"></i></a>
-              <a href="#" target="_blank"><i class="ri-twitter-x-fill"></i></a>
-              <a href="#" target="_blank"><i class="ri-linkedin-fill"></i></a>
-              <a href="http://localhost:5000/api/sitemap/sitemap.xml" target="_blank" title="XML Sitemap"><i class="ri-rss-fill"></i></a>
+              <a href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><i class="ri-github-fill"></i></a>
+              <a href="https://x.com" target="_blank" rel="noopener noreferrer" aria-label="X"><i class="ri-twitter-x-fill"></i></a>
+              <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><i class="ri-linkedin-fill"></i></a>
+              <a [href]="rssUrl" target="_blank" rel="noopener noreferrer" title="RSS Feed" aria-label="RSS Feed"><i class="ri-rss-fill"></i></a>
             </div>
           </div>
 
@@ -45,8 +46,11 @@ import { RouterModule } from '@angular/router';
             <ul>
               <li><a routerLink="/contact">Contact Support</a></li>
               <li><a routerLink="/login">CMS Portal</a></li>
-              <li><a href="http://localhost:5234/swagger" target="_blank">OpenAPI / Swagger</a></li>
-              <li><a href="http://localhost:5234/api/sitemap/sitemap.xml" target="_blank">SEO XML Sitemap</a></li>
+              @if (!isProduction) {
+                <li><a [href]="swaggerUrl" target="_blank" rel="noopener noreferrer">OpenAPI / Swagger</a></li>
+              }
+              <li><a [href]="sitemapUrl" target="_blank" rel="noopener noreferrer">SEO XML Sitemap</a></li>
+              <li><a [href]="rssUrl" target="_blank" rel="noopener noreferrer">RSS Feed</a></li>
             </ul>
           </div>
 
@@ -57,14 +61,14 @@ import { RouterModule } from '@angular/router';
               <span class="tech-badge">.NET 10 API</span>
               <span class="tech-badge">EF Core</span>
               <span class="tech-badge">MS SQL</span>
-              <span class="tech-badge">Angular</span>
-              <span class="tech-badge">Clean Architecture</span>
+              <span class="tech-badge">Angular SSR</span>
+              <span class="tech-badge">Quill 2.0.3</span>
             </div>
           </div>
         </div>
 
         <div class="footer-bottom">
-          <p>&copy; 2026 TechPulse Blog. Built for speed, responsiveness & SEO excellence.</p>
+          <p>&copy; {{ currentYear }} TechPulse Blog. Built for speed, responsiveness & SEO excellence.</p>
         </div>
       </div>
     </footer>
@@ -176,4 +180,10 @@ import { RouterModule } from '@angular/router';
     }
   `]
 })
-export class FooterComponent {}
+export class FooterComponent {
+  readonly isProduction = environment.production;
+  readonly currentYear = new Date().getFullYear();
+  readonly swaggerUrl = `${environment.apiUrl}/swagger`;
+  readonly sitemapUrl = `${environment.apiUrl}/api/sitemap/sitemap.xml`;
+  readonly rssUrl = `${environment.apiUrl}/api/sitemap/rss.xml`;
+}

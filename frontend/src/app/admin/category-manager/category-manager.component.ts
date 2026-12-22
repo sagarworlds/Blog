@@ -2,6 +2,8 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CategoryService } from '../../core/services/category.service';
+import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 import { Category, CreateCategoryRequest } from '../../core/models/blog.models';
 
 @Component({
@@ -25,7 +27,7 @@ import { Category, CreateCategoryRequest } from '../../core/models/blog.models';
           <form (submit)="onSave($event)">
             <div class="form-group">
               <label class="form-label">Category Name</label>
-              <input type="text" [(ngModel)]="form.name" name="name" required placeholder="e.g. Cloud & DevOps" class="form-input" />
+              <input type="text" [(ngModel)]="form.name" name="name" required minlength="2" placeholder="e.g. Cloud & DevOps" class="form-input" />
             </div>
 
             <div class="form-group">
@@ -40,7 +42,7 @@ import { Category, CreateCategoryRequest } from '../../core/models/blog.models';
 
             <div class="form-group">
               <label class="form-label">Icon (RemixIcon)</label>
-              <input type="text" [(ngModel)]="form.icon" name="icon" placeholder="code / server / layout" class="form-input" />
+              <input type="text" [(ngModel)]="form.icon" name="icon" required placeholder="code / server / layout" class="form-input" />
             </div>
 
             <div class="form-actions">
@@ -56,34 +58,36 @@ import { Category, CreateCategoryRequest } from '../../core/models/blog.models';
 
         <!-- Categories List -->
         <div class="list-card glass-card">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th>Slug</th>
-                <th>Posts</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (c of categories; track c.id) {
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
                 <tr>
-                  <td>
-                    <div class="cat-badge-preview">
-                      <span class="color-dot" [style.background-color]="c.colorCode"></span>
-                      <strong>{{ c.name }}</strong>
-                    </div>
-                  </td>
-                  <td><code>{{ c.slug }}</code></td>
-                  <td>{{ c.postCount }}</td>
-                  <td class="actions-cell">
-                    <button (click)="editCategory(c)" class="btn-action" title="Edit"><i class="ri-edit-line"></i></button>
-                    <button (click)="deleteCategory(c.id)" class="btn-action btn-delete" title="Delete"><i class="ri-delete-bin-line"></i></button>
-                  </td>
+                  <th>Category</th>
+                  <th>Slug</th>
+                  <th>Posts</th>
+                  <th>Actions</th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (c of categories; track c.id) {
+                  <tr>
+                    <td>
+                      <div class="cat-badge-preview">
+                        <span class="color-dot" [style.background-color]="c.colorCode"></span>
+                        <strong>{{ c.name }}</strong>
+                      </div>
+                    </td>
+                    <td><code>{{ c.slug }}</code></td>
+                    <td>{{ c.postCount }}</td>
+                    <td class="actions-cell">
+                      <button (click)="editCategory(c)" class="btn-action" title="Edit"><i class="ri-edit-line"></i></button>
+                      <button (click)="deleteCategory(c)" class="btn-action btn-delete" title="Delete"><i class="ri-delete-bin-line"></i></button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
@@ -100,6 +104,7 @@ import { Category, CreateCategoryRequest } from '../../core/models/blog.models';
     .form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
 
     .list-card { padding: 1.5rem; }
+    .table-wrap { overflow-x: auto; }
     .admin-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
     .admin-table th, .admin-table td { padding: 0.9rem 1rem; text-align: left; border-bottom: 1px solid var(--border-color); }
     .admin-table th { color: var(--text-muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; }
@@ -114,6 +119,8 @@ import { Category, CreateCategoryRequest } from '../../core/models/blog.models';
 })
 export class CategoryManagerComponent implements OnInit {
   private categoryService = inject(CategoryService);
+  private toastService = inject(ToastService);
+  private confirmService = inject(ConfirmService);
 
   categories: Category[] = [];
   editingId: number | null = null;
@@ -130,7 +137,10 @@ export class CategoryManagerComponent implements OnInit {
   }
 
   loadCategories(): void {
-    this.categoryService.getCategories().subscribe(res => this.categories = res);
+    this.categoryService.getCategories().subscribe({
+      next: res => this.categories = res,
+      error: () => this.toastService.error('Could not load categories.')
+    });
   }
 
   editCategory(cat: Category): void {
@@ -150,24 +160,44 @@ export class CategoryManagerComponent implements OnInit {
 
   onSave(event: Event): void {
     event.preventDefault();
-    if (!this.form.name) return;
+    if (!this.form.name.trim()) return;
 
     if (this.editingId) {
-      this.categoryService.updateCategory(this.editingId, this.form).subscribe(() => {
-        this.resetForm();
-        this.loadCategories();
+      this.categoryService.updateCategory(this.editingId, this.form).subscribe({
+        next: () => {
+          this.toastService.success('Category updated.');
+          this.resetForm();
+          this.loadCategories();
+        },
+        error: err => this.toastService.error(err.error?.message || 'Failed to update category.')
       });
     } else {
-      this.categoryService.createCategory(this.form).subscribe(() => {
-        this.resetForm();
-        this.loadCategories();
+      this.categoryService.createCategory(this.form).subscribe({
+        next: () => {
+          this.toastService.success('Category created.');
+          this.resetForm();
+          this.loadCategories();
+        },
+        error: err => this.toastService.error(err.error?.message || 'Failed to create category.')
       });
     }
   }
 
-  deleteCategory(id: number): void {
-    if (confirm('Are you sure you want to delete this category?')) {
-      this.categoryService.deleteCategory(id).subscribe(() => this.loadCategories());
-    }
+  async deleteCategory(cat: Category): Promise<void> {
+    const confirmed = await this.confirmService.confirm({
+      title: 'Delete Category',
+      message: `Are you sure you want to delete "${cat.name}"?`,
+      confirmText: 'Delete',
+      danger: true
+    });
+    if (!confirmed) return;
+
+    this.categoryService.deleteCategory(cat.id).subscribe({
+      next: () => {
+        this.toastService.success('Category deleted.');
+        this.loadCategories();
+      },
+      error: err => this.toastService.error(err.error?.message || 'Could not delete category.')
+    });
   }
 }

@@ -13,7 +13,7 @@ import { AuthService } from '../../../core/services/auth.service';
     <header class="navbar-header">
       <div class="container navbar-container">
         <!-- Logo -->
-        <a routerLink="/" class="logo">
+        <a routerLink="/" class="logo" (click)="mobileMenuOpen = false">
           <div class="logo-icon"><i class="ri-pulse-line"></i></div>
           <span class="logo-text">Tech<span class="gradient-text">Pulse</span></span>
         </a>
@@ -21,34 +21,35 @@ import { AuthService } from '../../../core/services/auth.service';
         <!-- Search Bar -->
         <form (submit)="onSearch($event)" class="search-form">
           <i class="ri-search-line search-icon"></i>
-          <input 
-            type="text" 
-            [(ngModel)]="searchQuery" 
-            name="query" 
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            name="query"
             placeholder="Search articles, tags, topics..."
             class="navbar-search-input"
+            aria-label="Search blog"
           />
         </form>
 
         <!-- Navigation Links -->
         <nav class="nav-links" [class.active]="mobileMenuOpen">
-          <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">Home</a>
-          <a routerLink="/search" routerLinkActive="active">Explore</a>
-          <a routerLink="/contact" routerLinkActive="active">Contact</a>
+          <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" (click)="mobileMenuOpen = false">Home</a>
+          <a routerLink="/search" routerLinkActive="active" (click)="mobileMenuOpen = false">Explore</a>
+          <a routerLink="/contact" routerLinkActive="active" (click)="mobileMenuOpen = false">Contact</a>
 
           @if (authService.isAuthenticated()) {
-            <a routerLink="/admin" routerLinkActive="active" class="admin-badge">
+            <a routerLink="/admin" routerLinkActive="active" class="admin-badge" (click)="mobileMenuOpen = false">
               <i class="ri-dashboard-line"></i> Admin CMS
             </a>
-            <button (click)="authService.logout()" class="btn-link">Logout</button>
+            <button (click)="logout()" class="btn-link">Logout</button>
           } @else {
-            <a routerLink="/login" class="login-link"><i class="ri-user-3-line"></i> Admin Login</a>
+            <a routerLink="/login" class="login-link" (click)="mobileMenuOpen = false"><i class="ri-user-3-line"></i> Admin Login</a>
           }
         </nav>
 
         <!-- Actions: Theme Toggle & Mobile Menu -->
         <div class="nav-actions">
-          <button (click)="themeService.toggleTheme()" class="theme-toggle-btn" title="Toggle Theme">
+          <button (click)="themeService.toggleTheme()" class="theme-toggle-btn" title="Toggle Theme" aria-label="Toggle dark/light theme">
             @if (themeService.currentTheme() === 'dark') {
               <i class="ri-sun-line"></i>
             } @else {
@@ -56,7 +57,7 @@ import { AuthService } from '../../../core/services/auth.service';
             }
           </button>
 
-          <button (click)="mobileMenuOpen = !mobileMenuOpen" class="mobile-menu-btn">
+          <button (click)="mobileMenuOpen = !mobileMenuOpen" class="mobile-menu-btn" aria-label="Toggle menu">
             <i [class]="mobileMenuOpen ? 'ri-close-line' : 'ri-menu-line'"></i>
           </button>
         </div>
@@ -79,14 +80,7 @@ import { AuthService } from '../../../core/services/auth.service';
       height: 72px;
       gap: 1.5rem;
     }
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      font-family: 'Outfit', sans-serif;
-      font-weight: 800;
-      font-size: 1.5rem;
-    }
+    .logo { display: flex; align-items: center; gap: 0.6rem; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 1.5rem; }
     .logo-icon {
       width: 38px;
       height: 38px;
@@ -98,18 +92,8 @@ import { AuthService } from '../../../core/services/auth.service';
       color: white;
       font-size: 1.2rem;
     }
-    .search-form {
-      position: relative;
-      flex: 1;
-      max-width: 380px;
-    }
-    .search-icon {
-      position: absolute;
-      left: 1rem;
-      top: 50%;
-      transform: translateY(-50%);
-      color: var(--text-muted);
-    }
+    .search-form { position: relative; flex: 1; max-width: 380px; }
+    .search-icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
     .navbar-search-input {
       width: 100%;
       padding: 0.6rem 1rem 0.6rem 2.6rem;
@@ -119,24 +103,10 @@ import { AuthService } from '../../../core/services/auth.service';
       color: var(--text-primary);
       font-size: 0.88rem;
     }
-    .navbar-search-input:focus {
-      outline: none;
-      border-color: var(--accent-primary);
-    }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 1.75rem;
-      font-weight: 500;
-      font-size: 0.95rem;
-    }
-    .nav-links a {
-      color: var(--text-secondary);
-      transition: color 0.2s;
-    }
-    .nav-links a:hover, .nav-links a.active {
-      color: var(--accent-primary);
-    }
+    .navbar-search-input:focus { outline: none; border-color: var(--accent-primary); }
+    .nav-links { display: flex; align-items: center; gap: 1.75rem; font-weight: 500; font-size: 0.95rem; }
+    .nav-links a { color: var(--text-secondary); transition: color 0.2s; }
+    .nav-links a:hover, .nav-links a.active { color: var(--accent-primary); }
     .admin-badge {
       display: inline-flex;
       align-items: center;
@@ -147,21 +117,9 @@ import { AuthService } from '../../../core/services/auth.service';
       border-radius: var(--radius-full);
       color: var(--accent-primary) !important;
     }
-    .btn-link {
-      background: none;
-      border: none;
-      color: var(--text-secondary);
-      cursor: pointer;
-      font-weight: 500;
-    }
-    .btn-link:hover {
-      color: var(--accent-primary);
-    }
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
+    .btn-link { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-weight: 500; }
+    .btn-link:hover { color: var(--accent-primary); }
+    .nav-actions { display: flex; align-items: center; gap: 0.75rem; }
     .theme-toggle-btn {
       width: 40px;
       height: 40px;
@@ -215,7 +173,14 @@ export class NavbarComponent {
   onSearch(event: Event): void {
     event.preventDefault();
     if (this.searchQuery.trim()) {
+      this.mobileMenuOpen = false;
       this.router.navigate(['/search'], { queryParams: { q: this.searchQuery.trim() } });
     }
+  }
+
+  logout(): void {
+    this.mobileMenuOpen = false;
+    this.authService.logout();
+    this.router.navigate(['/']);
   }
 }

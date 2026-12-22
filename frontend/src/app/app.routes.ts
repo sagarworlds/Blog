@@ -11,6 +11,9 @@ import { PostListComponent } from './admin/post-list/post-list.component';
 import { PostEditorComponent } from './admin/post-editor/post-editor.component';
 import { CategoryManagerComponent } from './admin/category-manager/category-manager.component';
 import { MessagesComponent } from './admin/messages/messages.component';
+import { CommentModerationComponent } from './admin/comment-moderation/comment-moderation.component';
+import { NewsletterAdminComponent } from './admin/newsletter-admin/newsletter-admin.component';
+import { ProfileComponent } from './admin/profile/profile.component';
 
 import { authGuard } from './core/guards/auth.guard';
 
@@ -35,7 +38,10 @@ export const routes: Routes = [
       { path: 'posts/new', component: PostEditorComponent },
       { path: 'posts/edit/:id', component: PostEditorComponent },
       { path: 'categories', component: CategoryManagerComponent },
-      { path: 'messages', component: MessagesComponent }
+      { path: 'comments', component: CommentModerationComponent },
+      { path: 'messages', component: MessagesComponent },
+      { path: 'newsletter', component: NewsletterAdminComponent },
+      { path: 'profile', component: ProfileComponent }
     ]
   },
 

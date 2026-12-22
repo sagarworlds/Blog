@@ -2,6 +2,7 @@ using Blog.Core.DTOs;
 using Blog.Core.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Blog.Api.Controllers;
 
@@ -17,12 +18,11 @@ public class ContactController : ControllerBase
     }
 
     [HttpPost]
+    [EnableRateLimiting("public-write")]
     public async Task<ActionResult<ContactMessageDto>> SubmitContactForm([FromBody] ContactFormDto dto)
     {
-        if (!ModelState.IsValid) return BadRequest(ModelState);
-
         var result = await _contactRepository.AddMessageAsync(dto);
-        return Ok(result);
+        return StatusCode(StatusCodes.Status201Created, result);
     }
 
     [HttpGet]
@@ -38,7 +38,16 @@ public class ContactController : ControllerBase
     public async Task<IActionResult> MarkAsRead(int id)
     {
         var success = await _contactRepository.MarkAsReadAsync(id);
-        if (!success) return NotFound();
-        return Ok();
+        if (!success) return NotFound(new { message = "Message not found" });
+        return Ok(new { id, isRead = true });
+    }
+
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> DeleteMessage(int id)
+    {
+        var success = await _contactRepository.DeleteMessageAsync(id);
+        if (!success) return NotFound(new { message = "Message not found" });
+        return NoContent();
     }
 }

@@ -1,119 +1,110 @@
-# ⚡ TechPulse — Modern, Responsive & SEO-Friendly Blog System
+# TechPulse — Modern, Responsive & SEO-Friendly Blog System
 
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![EF Core 10](https://img.shields.io/badge/EF%20Core-10.0-512BD4?logo=nuget&logoColor=white)](https://docs.microsoft.com/ef/)
 [![MS SQL Server](https://img.shields.io/badge/Database-MS%20SQL%20Server-CC292B?logo=microsoftsqlserver&logoColor=white)](https://www.microsoft.com/sql-server)
-[![Angular 18/19](https://img.shields.io/badge/Frontend-Angular-DD0031?logo=angular&logoColor=white)](https://angular.io/)
+[![Angular 18 SSR](https://img.shields.io/badge/Frontend-Angular%20SSR-DD0031?logo=angular&logoColor=white)](https://angular.dev/)
 [![Quill 2.0.3](https://img.shields.io/badge/Editor-Quill%202.0.3-36C5F0?logo=quill&logoColor=white)](https://quilljs.com/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-An enterprise-grade, full-stack, SEO-optimized blog platform and Content Management System (CMS) engineered with **.NET 10 Web API**, **Entity Framework Core 10**, **MS SQL Server**, **Angular**, and **Quill Rich Text Editor 2.0.3**.
-
----
-
-## 🌟 Highlights & Key Features
-
-### 🎨 Modern UI/UX & Design System
-- **Responsive Layout**: Seamless mobile-first and desktop experience.
-- **Glassmorphism & Theme Engine**: Dark/Light mode toggle with persistence in `localStorage`.
-- **Micro-Interactions**: Reading progress bar, estimated reading time, category badges, subtle hover cards, and skeletons.
-
-### 🔍 Search Engine Optimization (SEO Engine)
-- **Dynamic Meta Tags**: Dynamic `SeoService` updating `<title>`, `<meta name="description">`, Open Graph (`og:title`, `og:image`, `og:description`), Twitter cards, and canonical links on route transition.
-- **Automated XML Sitemap**: Exposes a real-time server-rendered XML sitemap at `/api/sitemap/sitemap.xml`.
-- **Semantic HTML5 & OpenAPI**: Clean heading hierarchy (`<h1>` - `<h6>`), accessible landmarks, and full OpenAPI Swagger specification.
-
-### 🛠️ Blog Content Management System (CMS Admin Studio)
-- **Quill 2.0.3 Integration**: Full WYSIWYG rich text editor supporting headings, code blocks, syntax highlighting, formulas, images, videos, tables, and raw HTML.
-- **Full Article Reader Preview Modal**: Preview articles before publishing to verify layout, cover image, and typography.
-- **New Tab Reader View**: Quick action icons in the admin article table to launch posts in a new browser tab.
-- **Dashboard Analytics**: Metrics for Total Posts, Views, Categories Count, and Reader Inquiries Inbox.
-- **Category & Tag Manager**: Dynamic category management with custom icons and color badges.
-- **Messages Inbox**: View reader contact form submissions and mark as read.
-
-### 🔒 Security & Architecture
-- **Clean Architecture**: Decoupled solution structure (`Blog.Core`, `Blog.Infrastructure`, `Blog.Api`).
-- **Authentication**: Secure JWT (JSON Web Token) authentication, BCrypt password hashing, and role-based authorization (`[Authorize(Roles = "Admin")]`).
-- **Database Seeding**: Automatic EF Core database creation and seeding of default categories, tags, admin account, and technical posts.
+A full-stack, SEO-optimized blog platform and CMS built with **.NET 10 Web API**, **Entity Framework Core 10**, **MS SQL Server**, **Angular 18 SSR**, and **Quill Rich Text Editor 2.0.3**.
 
 ---
 
-## 🏗️ Technology Stack
+## Features
 
-| Layer | Technology / Library | Description |
-| :--- | :--- | :--- |
-| **Backend API** | .NET 10 ASP.NET Core | High-performance Web API |
-| **ORM** | Entity Framework Core 10 | Object-Relational Mapper |
-| **Database** | MS SQL Server | Relational Database Engine |
-| **Frontend Framework** | Angular 18/19 | Standalone Components & Signals |
-| **Rich Text Editor** | Quill 2.0.3 | WYSIWYG HTML Content Editor |
-| **Styling** | Vanilla CSS Tokens | Glassmorphism, Dark/Light Themes |
-| **Auth & Security** | JWT & BCrypt.Net | Token-based Authentication & Password Hashing |
-| **Documentation** | Swashbuckle OpenAPI | Swagger Interactive API Explorer |
+### Public Reader Experience & SEO
+- **Angular SSR** (`@angular/ssr`) with client hydration so crawlers and social previews receive server-rendered HTML, Open Graph tags, Twitter cards, canonical links, and `BlogPosting` JSON-LD structured data.
+- **SEO Endpoints**: XML sitemap (`/sitemap.xml` and `/api/sitemap/sitemap.xml`), RSS 2.0 feed (`/rss.xml` and `/api/sitemap/rss.xml`), and `robots.txt` using your configured `Site:FrontendUrl`.
+- **Rich Reading Experience**: Dark/light theme toggle, reading progress bar, auto-generated Table of Contents with smooth scrolling, `highlight.js` syntax highlighting, share buttons (Copy Link, X, LinkedIn), and related articles.
+- **Discovery**: Category pages (`/category/:slug`), tag filtering by slug, full-text keyword search, sorting (`newest`, `views`, `oldest`), pagination, newsletter subscription, contact form, and moderated reader comments.
+
+### CMS Admin Studio (`/admin`)
+- **Dashboard Overview**: Live database-wide metrics (total/published/draft posts, total views across all posts, categories, unread messages, pending comments, newsletter subscribers).
+- **Quill 2.0.3 Post Editor**: Rich text editor with direct image upload handler, cover image upload, inline/full-article reader preview modal, raw HTML tab, slug preview, SEO meta fields, featured/publish toggles, and toast validation feedback.
+- **Article Management**: Filter by keyword and status (`All`/`Published`/`Draft`), quick publish/unpublish toggle, pagination, new-tab reader preview icon, and confirmation dialogs.
+- **Category Manager**: Create/edit/delete categories (returns `409 Conflict` when posts exist in a category).
+- **Comment Moderation**: Pending/Approved/All filter, approve/unapprove toggle, and delete.
+- **Contact Messages Inbox**: Read/unread tracking and message deletion.
+- **Newsletter Admin**: Subscriber list, CSV export, and removal.
+- **Author Profile & Security**: Edit full name, bio, avatar (with upload), and change password.
+
+### Security & Hardening
+- **JWT Authentication + BCrypt Password Hashing** with configurable expiry (`Jwt:ExpiryHours`) and strict startup secret validation.
+- **Draft Protection**: Unpublished posts return `404` publicly and are only accessible to admins.
+- **Server-side HTML Sanitization** (`HtmlSanitizer`) strips `<script>`, inline event handlers, and unsafe URLs before storing Quill HTML (paired with Angular template sanitization).
+- **Image Upload Validation**: Admin-only uploads enforcing extension allowlist, MIME type check, magic byte verification, and 5 MB max file size.
+- **Rate Limiting & Headers**: Fixed-window rate limiters on login and public write endpoints (`429`), security response headers (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`), and hidden exception details outside Development.
+- **DTO DataAnnotations Validation**, atomic `ExecuteUpdateAsync` view counter, EF Core migrations (`InitialCreate`), and `/health` check endpoint.
 
 ---
 
-## 📁 Repository Structure
+## Project Structure
 
-```
+```text
 d:\Study\Blog\
+├── .github/workflows/ci.yml        # GitHub Actions CI (backend build/test + frontend build)
+├── .env.example                    # Docker Compose environment template
+├── docker-compose.yml              # SQL Server 2022 + .NET 10 API + Angular SSR
 ├── backend/
-│   ├── Blog.sln                    # .NET Solution File
-│   ├── Blog.Core/                  # Domain Entities, Interfaces, DTOs, Enums
-│   ├── Blog.Infrastructure/        # EF Core DbContext, MS SQL Migrations, Services, Seed Data
-│   └── Blog.Api/                   # REST Controllers, Middleware, Swagger, Program.cs
-└── frontend/                       # Angular SPA Application
-    ├── src/
-    │   ├── app/
-    │   │   ├── core/               # Models, Auth Guard, JWT Interceptor, Services (Post, Category, Seo, Theme)
-    │   │   ├── shared/             # UI Components (Navbar, Footer, PostCard)
-    │   │   ├── pages/              # Public Pages (Home, PostDetail, Search, Contact, Login)
-    │   │   └── admin/              # CMS Admin Studio (Dashboard, PostEditor, PostList, Categories, Messages)
-    │   ├── index.html              # Google Fonts & Quill 2.0.3 Scripts
-    │   └── styles.css              # Global Design Tokens & Glassmorphic Utilities
-    ├── angular.json
-    └── package.json
+│   ├── Blog.slnx                   # .NET Solution file
+│   ├── Dockerfile
+│   ├── Blog.Core/                  # Entities, DTOs, validation attributes, interfaces
+│   ├── Blog.Infrastructure/        # DbContext, Migrations, DbInitializer, Repositories, Services
+│   ├── Blog.Api/                   # Controllers, Middleware, Program.cs, appsettings
+│   └── Blog.Tests/                 # xUnit repository + WebApplicationFactory integration tests
+└── frontend/
+    ├── Dockerfile
+    ├── server.ts                   # Angular SSR Express server + optional API proxy
+    └── src/
+        ├── environments/           # environment.ts (dev) & environment.prod.ts (prod)
+        └── app/
+            ├── core/               # Models, guards, interceptor, services
+            ├── shared/             # Navbar, footer, post card, toast, confirm dialog
+            ├── pages/              # Home, PostDetail, Search, Contact, Login
+            └── admin/              # Dashboard, PostList, PostEditor, Categories, Comments, Messages, Newsletter, Profile
 ```
 
 ---
 
-## ⚡ Quick Start & Setup Guide
+## Local Development Setup
 
 ### Prerequisites
-- **.NET 10 SDK**: [Download .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0)
-- **Node.js (v20+) & npm**: [Download Node.js](https://nodejs.org/)
-- **MS SQL Server**: Local SQL Server, SQL Server Express, or LocalDB instance.
+- **.NET 10 SDK** (or newer with .NET 10 runtime)
+- **Node.js 22+** & npm
+- **MS SQL Server** (local instance or Docker container)
 
----
+### 1. Backend Configuration (.NET 10 API)
 
-### 1. Database & Connection Configuration
+`appsettings.Development.json` provides local development defaults. For production or custom local overrides, use **User Secrets** or **environment variables**:
 
-The application is configured to connect to **MS SQL Server** using the connection string in `backend/Blog.Api/appsettings.json`:
-
-```json
-"ConnectionStrings": {
-  "DefaultConnection": "Server=localhost;Database=ModernBlogDb;Trusted_Connection=True;TrustServerCertificate=True;"
-}
+```powershell
+cd d:\Study\Blog\backend\Blog.Api
+dotnet user-secrets init
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=ModernBlogDb;Trusted_Connection=True;TrustServerCertificate=True;"
+dotnet user-secrets set "Jwt:SecretKey" "YourStrongRandomSecretKey_AtLeast32Chars!"
+dotnet user-secrets set "AdminSeed:Email" "admin@yourdomain.com"
+dotnet user-secrets set "AdminSeed:Password" "YourStrongAdminPassword!"
 ```
 
-> 💡 **Note**: On the first run, Entity Framework Core will automatically create the `ModernBlogDb` database on your local SQL Server and seed default categories, tags, technical posts, and the default administrator account!
+In non-Development environments, `Jwt:SecretKey` (min 32 chars) and `ConnectionStrings:DefaultConnection` are **required** at startup.
 
----
+### 2. Database Migrations & Run API
 
-### 2. Running the Backend API (.NET 10)
+Migrations run automatically on startup (existing databases created with `EnsureCreatedAsync` are baselined automatically). To apply or add migrations manually:
 
 ```powershell
 cd d:\Study\Blog\backend
+dotnet ef migrations add <MigrationName> --project Blog.Infrastructure --startup-project Blog.Api --output-dir Migrations
+dotnet ef database update --project Blog.Infrastructure --startup-project Blog.Api
 dotnet run --project Blog.Api/Blog.Api.csproj
 ```
 
-- **API Server**: `http://localhost:5234`
-- **Swagger Documentation**: `http://localhost:5234/swagger`
-- **SEO XML Sitemap**: `http://localhost:5234/api/sitemap/sitemap.xml`
+- **API Base URL**: `http://localhost:5234`
+- **Swagger UI (Development)**: `http://localhost:5234/swagger`
+- **Health Check**: `http://localhost:5234/health`
+- **Sitemap / RSS / Robots**: `/sitemap.xml`, `/rss.xml`, `/robots.txt`
 
----
-
-### 3. Running the Frontend App (Angular)
+### 3. Frontend (Angular 18 SSR)
 
 ```powershell
 cd d:\Study\Blog\frontend
@@ -121,39 +112,60 @@ npm install
 npm start
 ```
 
-- **Application URL**: `http://localhost:4200`
+- **Dev Server**: `http://localhost:4200`
+- **Production SSR Build & Run**:
+  ```powershell
+  npm run build
+  node dist/frontend/server/server.mjs
+  ```
 
 ---
 
-## 🔑 Default Administrator Credentials
+## Automated Tests
 
-For instant testing out of the box, use the pre-seeded Admin account:
+```powershell
+cd d:\Study\Blog\backend
+dotnet test Blog.Tests/Blog.Tests.csproj
+```
 
-- **CMS Login URL**: [http://localhost:4200/login](http://localhost:4200/login)
-- **Email**: `admin@blog.com`
-- **Password**: `Admin@123456`
+Tests run against an isolated in-memory SQLite database via `WebApplicationFactory<Program>` and cover sanitization, slug uniqueness, reading time, draft protection, atomic view counts, comment moderation, contact/newsletter validation, dashboard stats, SEO endpoints, and image upload magic-byte checks.
 
 ---
 
-## 📡 Key REST API Endpoints
+## Docker Compose
+
+Copy `.env.example` to `.env`, replace the placeholder secrets, then run:
+
+```powershell
+docker compose up --build
+```
+
+- **Frontend (SSR + reverse proxy)**: `http://localhost:4000`
+- **Backend API**: `http://localhost:5234`
+- **SQL Server**: `localhost:1433`
+
+---
+
+## Key REST API Endpoints
 
 | Method | Endpoint | Description | Access |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/posts` | Get paged posts (filter by category, tag, search) | Public |
-| `GET` | `/api/posts/{slug}` | Get single post detail by slug | Public |
-| `GET` | `/api/posts/featured` | Get featured articles spotlight | Public |
-| `POST` | `/api/posts` | Create new article | Admin (`JWT`) |
-| `PUT` | `/api/posts/{id}` | Update existing article | Admin (`JWT`) |
-| `DELETE` | `/api/posts/{id}` | Delete article | Admin (`JWT`) |
-| `POST` | `/api/posts/{id}/comments` | Submit reader comment | Public |
-| `GET` | `/api/categories` | Get all blog categories | Public |
-| `POST` | `/api/categories` | Add new category | Admin (`JWT`) |
-| `POST` | `/api/auth/login` | Authenticate Admin & return JWT token | Public |
-| `POST` | `/api/contact` | Submit contact inquiry form | Public |
-| `GET` | `/api/sitemap/sitemap.xml` | Render SEO XML Sitemap | Public |
-
----
-
-## 🛡️ License
-
-Distributed under the MIT License. See `LICENSE` for details.
+| `GET` | `/health` | Service health check | Public |
+| `GET` | `/api/posts` | Paged posts (`category`, `tag`, `search`, `sort`, `status`) | Public (drafts/status: Admin) |
+| `GET` | `/api/posts/{slug}` | Single post detail + atomic view increment | Public (drafts: Admin) |
+| `GET` | `/api/posts/{slug}/related` | Related published posts | Public |
+| `GET` | `/api/posts/id/{id}` | Post detail by ID | Admin |
+| `POST` / `PUT` / `DELETE` | `/api/posts` | Create / update / delete post | Admin |
+| `PATCH` | `/api/posts/{id}/publish` | Quick publish / unpublish toggle | Admin |
+| `POST` | `/api/posts/{id}/comments` | Submit comment (pending moderation) | Public (rate-limited) |
+| `GET` / `PUT` / `DELETE` | `/api/comments` | List, approve, reject, delete comments | Admin |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/categories` | Manage categories (`409` if non-empty) | Public GET / Admin write |
+| `POST` | `/api/uploads/image` | Upload validated image (max 5 MB) | Admin |
+| `POST` | `/api/contact` | Submit contact inquiry | Public (rate-limited) |
+| `GET` / `PUT` / `DELETE` | `/api/contact` | Manage inquiries | Admin |
+| `POST` | `/api/newsletter/subscribe` | Subscribe to newsletter | Public (rate-limited) |
+| `GET` / `DELETE` | `/api/newsletter/subscribers` | Manage subscribers | Admin |
+| `POST` | `/api/auth/login` | Authenticate & issue JWT | Public (rate-limited) |
+| `GET` / `PUT` | `/api/auth/me`, `/profile`, `/change-password` | Account profile & password management | Authenticated |
+| `GET` | `/api/dashboard/stats` | Full DB-wide dashboard metrics | Admin |
+| `GET` | `/sitemap.xml`, `/rss.xml`, `/robots.txt` | SEO sitemap, RSS feed & robots | Public |

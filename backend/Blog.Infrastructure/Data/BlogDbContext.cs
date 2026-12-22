@@ -16,12 +16,13 @@ public class BlogDbContext : DbContext
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<User> Users => Set<User>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
+    public DbSet<NewsletterSubscriber> NewsletterSubscribers => Set<NewsletterSubscriber>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        // Configure Composite Primary Key for PostTag
+        // Composite Primary Key for PostTag
         modelBuilder.Entity<PostTag>()
             .HasKey(pt => new { pt.PostId, pt.TagId });
 
@@ -35,10 +36,17 @@ public class BlogDbContext : DbContext
             .WithMany(t => t.PostTags)
             .HasForeignKey(pt => pt.TagId);
 
-        // Indexes for fast lookup
-        modelBuilder.Entity<Post>()
-            .HasIndex(p => p.Slug)
-            .IsUnique();
+        // Indexes for fast lookup & uniqueness
+        modelBuilder.Entity<Post>(entity =>
+        {
+            entity.HasIndex(p => p.Slug).IsUnique();
+            entity.HasIndex(p => new { p.IsPublished, p.PublishedAt });
+            entity.HasIndex(p => new { p.IsFeatured, p.IsPublished });
+            entity.HasOne(p => p.Category)
+                  .WithMany(c => c.Posts)
+                  .HasForeignKey(p => p.CategoryId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<Category>()
             .HasIndex(c => c.Slug)
@@ -51,5 +59,11 @@ public class BlogDbContext : DbContext
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Email)
             .IsUnique();
+
+        modelBuilder.Entity<NewsletterSubscriber>(entity =>
+        {
+            entity.Property(n => n.Email).HasMaxLength(256).IsRequired();
+            entity.HasIndex(n => n.Email).IsUnique();
+        });
     }
 }

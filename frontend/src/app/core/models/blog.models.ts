@@ -15,6 +15,11 @@ export interface Tag {
   postCount: number;
 }
 
+export interface TagRef {
+  name: string;
+  slug: string;
+}
+
 export interface PostList {
   id: number;
   title: string;
@@ -32,6 +37,7 @@ export interface PostList {
   categoryColor: string;
   authorName: string;
   tags: string[];
+  tagDetails: TagRef[];
   commentCount: number;
 }
 
@@ -41,6 +47,19 @@ export interface Comment {
   authorName: string;
   content: string;
   createdAt: string;
+  isApproved: boolean;
+}
+
+export interface AdminComment {
+  id: number;
+  postId: number;
+  postTitle: string;
+  postSlug: string;
+  authorName: string;
+  authorEmail: string;
+  content: string;
+  createdAt: string;
+  isApproved: boolean;
 }
 
 export interface PostDetail {
@@ -63,8 +82,10 @@ export interface PostDetail {
   categoryName: string;
   categorySlug: string;
   authorName: string;
+  authorBio?: string;
   authorAvatar?: string;
   tags: string[];
+  tagDetails: TagRef[];
   comments: Comment[];
 }
 
@@ -116,12 +137,67 @@ export interface ContactMessage {
   isRead: boolean;
 }
 
+export interface NewsletterSubscriber {
+  id: number;
+  email: string;
+  subscribedAt: string;
+  isActive: boolean;
+}
+
+export interface NewsletterSubscribeResult {
+  alreadySubscribed: boolean;
+  message: string;
+}
+
+export interface DashboardStats {
+  totalPosts: number;
+  publishedPosts: number;
+  draftPosts: number;
+  totalViews: number;
+  categoriesCount: number;
+  totalMessages: number;
+  unreadMessages: number;
+  pendingComments: number;
+  totalComments: number;
+  newsletterSubscribers: number;
+}
+
+export interface UploadResult {
+  url: string;
+  fileName: string;
+  size: number;
+}
+
 export interface AuthResponse {
   token: string;
   username: string;
   email: string;
+  fullName: string;
+  bio?: string;
+  avatarUrl?: string;
   role: string;
   expiresAt: string;
+}
+
+export interface UserProfile {
+  id: number;
+  username: string;
+  email: string;
+  role: string;
+  fullName: string;
+  bio?: string;
+  avatarUrl?: string;
+}
+
+export interface UpdateProfileRequest {
+  fullName: string;
+  bio?: string;
+  avatarUrl?: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface PagedResult<T> {

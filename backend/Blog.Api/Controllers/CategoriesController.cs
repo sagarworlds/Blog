@@ -17,6 +17,7 @@ public class CategoriesController : ControllerBase
     }
 
     [HttpGet]
+    [ResponseCache(Duration = 60)]
     public async Task<ActionResult<IEnumerable<CategoryDto>>> GetCategories()
     {
         var result = await _categoryRepository.GetAllCategoriesAsync();
@@ -37,7 +38,7 @@ public class CategoriesController : ControllerBase
     {
         var category = await _categoryRepository.CreateCategoryAsync(dto);
         var created = await _categoryRepository.GetCategoryBySlugAsync(category.Slug);
-        return Ok(created);
+        return CreatedAtAction(nameof(GetCategoryBySlug), new { slug = category.Slug }, created);
     }
 
     [HttpPut("{id:int}")]
@@ -54,8 +55,12 @@ public class CategoriesController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteCategory(int id)
     {
-        var success = await _categoryRepository.DeleteCategoryAsync(id);
-        if (!success) return NotFound(new { message = "Category not found" });
-        return NoContent();
+        var result = await _categoryRepository.DeleteCategoryAsync(id);
+        return result switch
+        {
+            DeleteCategoryResult.NotFound => NotFound(new { message = "Category not found" }),
+            DeleteCategoryResult.HasPosts => Conflict(new { message = "Cannot delete a category that still has posts. Reassign or delete those posts first." }),
+            _ => NoContent()
+        };
     }
 }

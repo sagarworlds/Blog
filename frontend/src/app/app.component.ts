@@ -3,11 +3,20 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 import { FooterComponent } from './shared/components/footer/footer.component';
+import { ToastContainerComponent } from './shared/components/toast-container/toast-container.component';
+import { ConfirmDialogComponent } from './shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterModule, NavbarComponent, FooterComponent],
+  imports: [
+    CommonModule,
+    RouterModule,
+    NavbarComponent,
+    FooterComponent,
+    ToastContainerComponent,
+    ConfirmDialogComponent
+  ],
   template: `
     @if (!isAdminRoute()) {
       <app-navbar></app-navbar>
@@ -18,6 +27,8 @@ import { FooterComponent } from './shared/components/footer/footer.component';
     } @else {
       <router-outlet></router-outlet>
     }
+    <app-toast-container></app-toast-container>
+    <app-confirm-dialog></app-confirm-dialog>
   `,
   styles: [`
     .app-main-content {

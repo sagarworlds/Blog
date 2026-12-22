@@ -19,10 +19,10 @@ public class ContactRepository : IContactRepository
     {
         var message = new ContactMessage
         {
-            Name = dto.Name,
-            Email = dto.Email,
-            Subject = dto.Subject,
-            Message = dto.Message,
+            Name = dto.Name.Trim(),
+            Email = dto.Email.Trim().ToLowerInvariant(),
+            Subject = dto.Subject.Trim(),
+            Message = dto.Message.Trim(),
             CreatedAt = DateTime.UtcNow,
             IsRead = false
         };
@@ -45,6 +45,7 @@ public class ContactRepository : IContactRepository
     public async Task<IEnumerable<ContactMessageDto>> GetAllMessagesAsync()
     {
         return await _context.ContactMessages
+            .AsNoTracking()
             .OrderByDescending(m => m.CreatedAt)
             .Select(m => new ContactMessageDto
             {
@@ -65,6 +66,16 @@ public class ContactRepository : IContactRepository
         if (message == null) return false;
 
         message.IsRead = true;
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> DeleteMessageAsync(int id)
+    {
+        var message = await _context.ContactMessages.FindAsync(id);
+        if (message == null) return false;
+
+        _context.ContactMessages.Remove(message);
         await _context.SaveChangesAsync();
         return true;
     }

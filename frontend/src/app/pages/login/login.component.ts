@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { SeoService } from '../../core/services/seo.service';
+import { ToastService } from '../../core/services/toast.service';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-login',
@@ -18,15 +20,15 @@ import { SeoService } from '../../core/services/seo.service';
           <p>Sign in to manage blog posts, categories, comments, and messages.</p>
         </div>
 
-        <!-- Pre-seeded Credentials Tip -->
-        <div class="demo-tip">
-          <i class="ri-information-fill"></i>
-          <div>
-            <strong>Demo Admin Credentials:</strong>
-            <div>Email: <code>admin&#64;blog.com</code></div>
-            <div>Password: <code>Admin&#64;123456</code></div>
+        @if (!isProduction) {
+          <div class="demo-tip">
+            <i class="ri-information-fill"></i>
+            <div>
+              <strong>Development Mode:</strong>
+              <div>Configure admin credentials via User Secrets or <code>AdminSeed__Email</code> / <code>AdminSeed__Password</code>.</div>
+            </div>
           </div>
-        </div>
+        }
 
         @if (errorMessage) {
           <div class="alert alert-error">
@@ -37,29 +39,31 @@ import { SeoService } from '../../core/services/seo.service';
         <form (submit)="onLogin($event)">
           <div class="form-group">
             <label class="form-label">Email Address</label>
-            <input 
-              type="email" 
-              [(ngModel)]="email" 
-              name="email" 
-              required 
-              placeholder="admin@blog.com" 
-              class="form-input" 
+            <input
+              type="email"
+              [(ngModel)]="email"
+              name="email"
+              autocomplete="username"
+              required
+              placeholder="you@example.com"
+              class="form-input"
             />
           </div>
 
           <div class="form-group">
             <label class="form-label">Password</label>
-            <input 
-              type="password" 
-              [(ngModel)]="password" 
-              name="password" 
-              required 
-              placeholder="••••••••" 
-              class="form-input" 
+            <input
+              type="password"
+              [(ngModel)]="password"
+              name="password"
+              autocomplete="current-password"
+              required
+              placeholder="••••••••"
+              class="form-input"
             />
           </div>
 
-          <button type="submit" [disabled]="loading" class="btn btn-primary w-100" style="width:100%; padding:0.9rem;">
+          <button type="submit" [disabled]="loading" class="btn btn-primary" style="width:100%; padding:0.9rem;">
             <i class="ri-login-box-line"></i> {{ loading ? 'Authenticating...' : 'Sign In to Dashboard' }}
           </button>
         </form>
@@ -78,15 +82,8 @@ import { SeoService } from '../../core/services/seo.service';
       justify-content: center;
       padding: 2rem 1rem;
     }
-    .login-card {
-      width: 100%;
-      max-width: 440px;
-      padding: 2.5rem;
-    }
-    .login-header {
-      text-align: center;
-      margin-bottom: 1.75rem;
-    }
+    .login-card { width: 100%; max-width: 440px; padding: 2.5rem; }
+    .login-header { text-align: center; margin-bottom: 1.75rem; }
     .logo-icon {
       width: 52px;
       height: 52px;
@@ -110,9 +107,10 @@ import { SeoService } from '../../core/services/seo.service';
       display: flex;
       align-items: flex-start;
       gap: 0.75rem;
-      font-size: 0.85rem;
+      font-size: 0.83rem;
       color: var(--text-primary);
       margin-bottom: 1.5rem;
+      line-height: 1.5;
     }
     .demo-tip i { font-size: 1.2rem; color: var(--accent-primary); margin-top: 0.1rem; }
     .demo-tip code { background: var(--bg-input); padding: 0.1rem 0.3rem; border-radius: 4px; color: #38bdf8; }
@@ -141,33 +139,43 @@ import { SeoService } from '../../core/services/seo.service';
 export class LoginComponent implements OnInit {
   private authService = inject(AuthService);
   private seoService = inject(SeoService);
+  private toastService = inject(ToastService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
-  email = 'admin@blog.com';
-  password = 'Admin@123456';
+  readonly isProduction = environment.production;
+
+  email = '';
+  password = '';
   loading = false;
   errorMessage = '';
   returnUrl = '/admin';
 
   ngOnInit(): void {
-    this.seoService.setMetaTags('Admin Login | TechPulse CMS', 'Secure CMS Portal Login');
+    this.seoService.removeJsonLd();
+    this.seoService.setMetaTags('Admin Login', 'Secure CMS Portal Login', undefined, '/login', 'website');
     this.returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/admin';
 
     if (this.authService.isAuthenticated()) {
-      this.router.navigate([this.returnUrl]);
+      this.router.navigateByUrl(this.returnUrl);
     }
   }
 
   onLogin(event: Event): void {
     event.preventDefault();
+    if (!this.email.trim() || !this.password) {
+      this.errorMessage = 'Please enter both email and password.';
+      return;
+    }
+
     this.loading = true;
     this.errorMessage = '';
 
-    this.authService.login({ email: this.email, password: this.password }).subscribe({
+    this.authService.login({ email: this.email.trim(), password: this.password }).subscribe({
       next: () => {
         this.loading = false;
-        this.router.navigate([this.returnUrl]);
+        this.toastService.success('Signed in successfully.');
+        this.router.navigateByUrl(this.returnUrl);
       },
       error: (err) => {
         this.loading = false;

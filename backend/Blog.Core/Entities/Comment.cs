@@ -9,5 +9,5 @@ public class Comment
     public string AuthorEmail { get; set; } = string.Empty;
     public string Content { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public bool IsApproved { get; set; } = true;
+    public bool IsApproved { get; set; } = false;
 }

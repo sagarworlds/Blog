@@ -1,3 +1,6 @@
+using System.ComponentModel.DataAnnotations;
+using Blog.Core.Validation;
+
 namespace Blog.Core.DTOs;
 
 public class PostDto
@@ -23,9 +26,11 @@ public class PostDto
     public string CategorySlug { get; set; } = string.Empty;
 
     public string AuthorName { get; set; } = string.Empty;
+    public string? AuthorBio { get; set; }
     public string? AuthorAvatar { get; set; }
 
     public List<string> Tags { get; set; } = new();
+    public List<TagRefDto> TagDetails { get; set; } = new();
     public List<CommentDto> Comments { get; set; } = new();
 }
 
@@ -47,24 +52,50 @@ public class PostListDto
     public string CategoryColor { get; set; } = "#6366f1";
     public string AuthorName { get; set; } = string.Empty;
     public List<string> Tags { get; set; } = new();
+    public List<TagRefDto> TagDetails { get; set; } = new();
     public int CommentCount { get; set; }
 }
 
 public class CreatePostDto
 {
+    [Required]
+    [StringLength(200, MinimumLength = 3)]
     public string Title { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(600, MinimumLength = 10)]
     public string Summary { get; set; } = string.Empty;
+
+    [Required]
+    [MinLength(10)]
     public string Content { get; set; } = string.Empty;
+
+    [StringLength(500)]
+    [SafeUrl]
     public string CoverImage { get; set; } = string.Empty;
+
     public bool IsPublished { get; set; } = true;
     public bool IsFeatured { get; set; } = false;
+
+    [StringLength(160)]
     public string? MetaTitle { get; set; }
+
+    [StringLength(320)]
     public string? MetaDescription { get; set; }
+
+    [Range(1, int.MaxValue, ErrorMessage = "Please select a valid category.")]
     public int CategoryId { get; set; }
+
     public List<string> Tags { get; set; } = new();
 }
 
 public class UpdatePostDto : CreatePostDto
 {
+    [Range(1, int.MaxValue)]
     public int Id { get; set; }
+}
+
+public class TogglePublishDto
+{
+    public bool IsPublished { get; set; }
 }

@@ -1,40 +1,55 @@
+using System.Text;
+using System.Threading.RateLimiting;
+using Blog.Api.Middleware;
 using Blog.Core.Interfaces;
 using Blog.Infrastructure.Data;
 using Blog.Infrastructure.Repositories;
 using Blog.Infrastructure.Services;
-using Blog.Api.Middleware;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi;
-using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Configure Services & Database
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
-    ?? "Server=localhost;Database=ModernBlogDb;Trusted_Connection=True;TrustServerCertificate=True;";
-
-builder.Services.AddDbContext<BlogDbContext>(options =>
+// 1. Configure Database
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (!builder.Environment.IsEnvironment("Testing"))
 {
-    // Configure MS SQL Server Provider
-    options.UseSqlServer(connectionString, sqlOptions =>
+    if (string.IsNullOrWhiteSpace(connectionString))
     {
-        sqlOptions.EnableRetryOnFailure(
-            maxRetryCount: 3,
-            maxRetryDelay: TimeSpan.FromSeconds(5),
-            errorNumbersToAdd: null);
+        throw new InvalidOperationException(
+            "ConnectionStrings:DefaultConnection must be configured via appsettings, User Secrets, or environment variables.");
+    }
+
+    builder.Services.AddDbContext<BlogDbContext>(options =>
+    {
+        options.UseSqlServer(connectionString, sqlOptions =>
+        {
+            sqlOptions.EnableRetryOnFailure(
+                maxRetryCount: 3,
+                maxRetryDelay: TimeSpan.FromSeconds(5),
+                errorNumbersToAdd: null);
+        });
     });
-});
+}
 
 // 2. Register Repositories and Services
+builder.Services.AddSingleton<IHtmlSanitizerService, HtmlSanitizerService>();
 builder.Services.AddScoped<IPostRepository, PostRepository>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IContactRepository, ContactRepository>();
+builder.Services.AddScoped<INewsletterRepository, NewsletterRepository>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
 // 3. Configure JWT Authentication
-var secretKey = builder.Configuration["Jwt:SecretKey"] ?? "SuperSecretKeyForBlogSystem2026_Minimum32CharsLong!";
+var secretKey = builder.Configuration["Jwt:SecretKey"];
+if (string.IsNullOrWhiteSpace(secretKey) || secretKey.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:SecretKey must be configured and at least 32 characters long. Set it via User Secrets or environment variable Jwt__SecretKey.");
+}
+
 var key = Encoding.UTF8.GetBytes(secretKey);
 
 builder.Services.AddAuthentication(options =>
@@ -44,7 +59,7 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    options.RequireHttpsMetadata = false;
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing");
     options.SaveToken = true;
     options.TokenValidationParameters = new TokenValidationParameters
     {
@@ -60,53 +75,104 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
-// 4. Configure CORS
+// 4. Configure CORS from settings
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? new[] { "http://localhost:4200", "https://localhost:4200" };
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins("http://localhost:4200", "http://localhost:3000", "https://localhost:4200")
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
     });
 });
 
-// 5. Add Controllers and Swagger
+// 5. Rate Limiting (relaxed in Testing environment)
+var isTesting = builder.Environment.IsEnvironment("Testing");
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddFixedWindowLimiter("auth", limiter =>
+    {
+        limiter.PermitLimit = isTesting ? 1000 : 10;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        limiter.QueueLimit = 0;
+    });
+
+    options.AddFixedWindowLimiter("public-write", limiter =>
+    {
+        limiter.PermitLimit = isTesting ? 1000 : 10;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        limiter.QueueLimit = 0;
+    });
+});
+
+// 6. Response Caching, Health Checks, Controllers & Swagger
+builder.Services.AddResponseCaching();
+builder.Services.AddHealthChecks();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// 6. Middleware Pipeline
+// Ensure uploads directory exists for static serving
+var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+Directory.CreateDirectory(Path.Combine(webRoot, "uploads"));
+
+// 7. Middleware Pipeline
 app.UseMiddleware<GlobalExceptionMiddleware>();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+else if (!app.Environment.IsEnvironment("Testing"))
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 
+app.UseStaticFiles();
 app.UseCors("AllowFrontend");
+app.UseRateLimiter();
+app.UseResponseCaching();
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapHealthChecks("/health");
 app.MapControllers();
 
-// 7. Seed Database automatically on startup
-using (var scope = app.Services.CreateScope())
+// 8. Migrate & Seed Database automatically on startup (skipped in Testing; tests seed explicitly)
+if (!app.Environment.IsEnvironment("Testing"))
 {
+    using var scope = app.Services.CreateScope();
     var services = scope.ServiceProvider;
+    var logger = services.GetRequiredService<ILogger<Program>>();
     try
     {
         var context = services.GetRequiredService<BlogDbContext>();
-        await DbInitializer.SeedAsync(context);
+        await DbInitializer.SeedAsync(
+            context,
+            app.Configuration,
+            logger,
+            isDevelopment: app.Environment.IsDevelopment(),
+            useMigrations: true);
     }
     catch (Exception ex)
     {
-        var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "An error occurred while seeding the database.");
+        logger.LogError(ex, "An error occurred while migrating/seeding the database.");
     }
 }
 
 app.Run();
+
+public partial class Program { }

@@ -24,16 +24,26 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponseDto?> LoginAsync(LoginDto dto)
     {
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == dto.Email.ToLower());
+        var email = dto.Email.Trim().ToLowerInvariant();
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email);
         if (user == null) return null;
 
         bool isPasswordValid = BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash);
         if (!isPasswordValid) return null;
 
-        var tokenHandler = new JwtSecurityTokenHandler();
-        var key = Encoding.UTF8.GetBytes(_configuration["Jwt:SecretKey"] ?? "SuperSecretKeyForBlogSystem2026_Minimum32CharsLong!");
+        var secretKey = _configuration["Jwt:SecretKey"];
+        if (string.IsNullOrWhiteSpace(secretKey) || secretKey.Length < 32)
+        {
+            throw new InvalidOperationException("Jwt:SecretKey must be configured and at least 32 characters long.");
+        }
 
-        var expiresAt = DateTime.UtcNow.AddDays(7);
+        var tokenHandler = new JwtSecurityTokenHandler();
+        var key = Encoding.UTF8.GetBytes(secretKey);
+
+        var expiryHours = int.TryParse(_configuration["Jwt:ExpiryHours"], out var parsed) && parsed > 0
+            ? parsed
+            : 24;
+        var expiresAt = DateTime.UtcNow.AddHours(expiryHours);
 
         var tokenDescriptor = new SecurityTokenDescriptor
         {
@@ -57,6 +67,9 @@ public class AuthService : IAuthService
             Token = tokenHandler.WriteToken(token),
             Username = user.Username,
             Email = user.Email,
+            FullName = user.FullName,
+            Bio = user.Bio,
+            AvatarUrl = user.AvatarUrl,
             Role = user.Role,
             ExpiresAt = expiresAt
         };
@@ -64,6 +77,49 @@ public class AuthService : IAuthService
 
     public async Task<User?> GetUserByIdAsync(int id)
     {
-        return await _context.Users.FindAsync(id);
+        return await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);
+    }
+
+    public async Task<UserProfileDto?> UpdateProfileAsync(int userId, UpdateProfileDto dto)
+    {
+        var user = await _context.Users.FindAsync(userId);
+        if (user == null) return null;
+
+        user.FullName = dto.FullName.Trim();
+        user.Bio = string.IsNullOrWhiteSpace(dto.Bio) ? null : dto.Bio.Trim();
+        user.AvatarUrl = string.IsNullOrWhiteSpace(dto.AvatarUrl) ? null : dto.AvatarUrl.Trim();
+
+        await _context.SaveChangesAsync();
+
+        return new UserProfileDto
+        {
+            Id = user.Id,
+            Username = user.Username,
+            Email = user.Email,
+            Role = user.Role,
+            FullName = user.FullName,
+            Bio = user.Bio,
+            AvatarUrl = user.AvatarUrl
+        };
+    }
+
+    public async Task<(bool Success, string? Error)> ChangePasswordAsync(int userId, ChangePasswordDto dto)
+    {
+        var user = await _context.Users.FindAsync(userId);
+        if (user == null) return (false, "User not found.");
+
+        if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
+        {
+            return (false, "Current password is incorrect.");
+        }
+
+        if (dto.CurrentPassword == dto.NewPassword)
+        {
+            return (false, "New password must be different from the current password.");
+        }
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        await _context.SaveChangesAsync();
+        return (true, null);
     }
 }
