@@ -18,6 +18,8 @@ public class LoginDto
 public class AuthResponseDto
 {
     public string Token { get; set; } = string.Empty;
+    public string RefreshToken { get; set; } = string.Empty;
+    public int UserId { get; set; }
     public string Username { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
@@ -25,6 +27,35 @@ public class AuthResponseDto
     public string? AvatarUrl { get; set; }
     public string Role { get; set; } = string.Empty;
     public DateTime ExpiresAt { get; set; }
+}
+
+public class RefreshTokenRequestDto
+{
+    [Required]
+    public string RefreshToken { get; set; } = string.Empty;
+}
+
+public class LogoutRequestDto
+{
+    public string? RefreshToken { get; set; }
+}
+
+public class ForgotPasswordDto
+{
+    [Required]
+    [EmailAddress]
+    [StringLength(256)]
+    public string Email { get; set; } = string.Empty;
+}
+
+public class ResetPasswordDto
+{
+    [Required]
+    public string Token { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(128, MinimumLength = 8, ErrorMessage = "New password must be at least 8 characters long.")]
+    public string NewPassword { get; set; } = string.Empty;
 }
 
 public class UserProfileDto
@@ -36,6 +67,49 @@ public class UserProfileDto
     public string FullName { get; set; } = string.Empty;
     public string? Bio { get; set; }
     public string? AvatarUrl { get; set; }
+}
+
+public class AdminUserDto
+{
+    public int Id { get; set; }
+    public string Username { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public string Role { get; set; } = string.Empty;
+    public bool IsActive { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public int PostCount { get; set; }
+}
+
+public class CreateUserDto
+{
+    [Required]
+    [StringLength(50, MinimumLength = 3)]
+    public string Username { get; set; } = string.Empty;
+
+    [Required]
+    [EmailAddress]
+    [StringLength(256)]
+    public string Email { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(120, MinimumLength = 2)]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(128, MinimumLength = 8)]
+    public string Password { get; set; } = string.Empty;
+
+    [Required]
+    public string Role { get; set; } = "Author";
+}
+
+public class UpdateUserDto
+{
+    [Required]
+    public string Role { get; set; } = "Author";
+
+    public bool IsActive { get; set; } = true;
 }
 
 public class UpdateProfileDto
@@ -119,6 +193,7 @@ public class DashboardStatsDto
 {
     public int TotalPosts { get; set; }
     public int PublishedPosts { get; set; }
+    public int ScheduledPosts { get; set; }
     public int DraftPosts { get; set; }
     public long TotalViews { get; set; }
     public int CategoriesCount { get; set; }
@@ -127,6 +202,7 @@ public class DashboardStatsDto
     public int PendingComments { get; set; }
     public int TotalComments { get; set; }
     public int NewsletterSubscribers { get; set; }
+    public int UsersCount { get; set; }
 }
 
 public class UploadResultDto

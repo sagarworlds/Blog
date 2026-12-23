@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { PostService } from '../../core/services/post.service';
+import { AuthService } from '../../core/services/auth.service';
 import { SeoService } from '../../core/services/seo.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmService } from '../../core/services/confirm.service';
@@ -33,6 +34,7 @@ import { PagedResult, PostList } from '../../core/models/blog.models';
         <select [(ngModel)]="statusFilter" (ngModelChange)="onFilterChange()" class="form-select status-select" aria-label="Filter by status">
           <option value="all">All Status</option>
           <option value="published">Published</option>
+          <option value="scheduled">Scheduled</option>
           <option value="draft">Draft</option>
         </select>
         <button (click)="onFilterChange()" class="btn btn-secondary btn-sm">Filter</button>
@@ -66,9 +68,12 @@ import { PagedResult, PostList } from '../../core/models/blog.models';
                   </td>
                   <td><span class="badge badge-primary">{{ p.categoryName }}</span></td>
                   <td>
-                    <span [class]="p.isPublished ? 'status-published' : 'status-draft'">
-                      {{ p.isPublished ? 'Published' : 'Draft' }}
+                    <span [class]="p.isScheduled ? 'status-scheduled' : (p.isPublished ? 'status-published' : 'status-draft')">
+                      {{ p.isScheduled ? 'Scheduled' : (p.isPublished ? 'Published' : 'Draft') }}
                     </span>
+                    @if (p.isScheduled && p.publishedAt) {
+                      <div class="scheduled-time">{{ p.publishedAt | date:'short' }}</div>
+                    }
                   </td>
                   <td>{{ p.viewCount | number }}</td>
                   <td>{{ p.createdAt | date:'shortDate' }}</td>
@@ -133,7 +138,9 @@ import { PagedResult, PostList } from '../../core/models/blog.models';
     .font-bold a { color: var(--text-primary); }
     .font-bold a:hover { color: var(--accent-primary); }
     .status-published { color: #34d399; background: rgba(16, 185, 129, 0.15); padding: 0.2rem 0.6rem; border-radius: var(--radius-full); font-size: 0.78rem; font-weight: 600; }
+    .status-scheduled { color: #38bdf8; background: rgba(56, 189, 248, 0.15); padding: 0.2rem 0.6rem; border-radius: var(--radius-full); font-size: 0.78rem; font-weight: 600; }
     .status-draft { color: #fbbf24; background: rgba(245, 158, 11, 0.15); padding: 0.2rem 0.6rem; border-radius: var(--radius-full); font-size: 0.78rem; font-weight: 600; }
+    .scheduled-time { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.25rem; }
     .actions-cell { display: flex; gap: 0.4rem; align-items: center; }
     .btn-action { background: none; border: none; font-size: 1.15rem; color: var(--text-secondary); cursor: pointer; padding: 0.35rem; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
     .btn-action:hover { background: var(--bg-input); }
@@ -148,6 +155,7 @@ import { PagedResult, PostList } from '../../core/models/blog.models';
 })
 export class PostListComponent implements OnInit {
   private postService = inject(PostService);
+  private authService = inject(AuthService);
   private seoService = inject(SeoService);
   private toastService = inject(ToastService);
   private confirmService = inject(ConfirmService);
@@ -176,7 +184,8 @@ export class PostListComponent implements OnInit {
         undefined,
         this.searchQuery.trim() || undefined,
         'newest',
-        this.statusFilter === 'all' ? undefined : this.statusFilter
+        this.statusFilter === 'all' ? undefined : this.statusFilter,
+        !this.authService.isEditorOrAdmin()
       )
       .subscribe({
         next: res => {
@@ -202,7 +211,11 @@ export class PostListComponent implements OnInit {
     this.postService.setPublishStatus(post.id, nextState).subscribe({
       next: () => {
         post.isPublished = nextState;
+        if (!nextState) {
+          post.isScheduled = false;
+        }
         this.toastService.success(nextState ? 'Article published.' : 'Article moved to drafts.');
+        this.loadPosts();
       },
       error: () => this.toastService.error('Could not update publish status.')
     });

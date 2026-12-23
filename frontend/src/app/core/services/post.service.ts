@@ -6,6 +6,7 @@ import {
   PagedResult,
   PostList,
   PostDetail,
+  PostRevision,
   CreatePostRequest,
   UpdatePostRequest,
   Tag,
@@ -31,7 +32,8 @@ export class PostService {
     tag?: string,
     search?: string,
     sort?: string,
-    status?: string
+    status?: string,
+    mine: boolean = false
   ): Observable<PagedResult<PostList>> {
     let params = new HttpParams()
       .set('page', page.toString())
@@ -42,6 +44,7 @@ export class PostService {
     if (search) params = params.set('search', search);
     if (sort) params = params.set('sort', sort);
     if (status) params = params.set('status', status);
+    if (mine) params = params.set('mine', 'true');
 
     return this.http.get<PagedResult<PostList>>(this.apiUrl, { params });
   }
@@ -80,6 +83,14 @@ export class PostService {
 
   deletePost(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  }
+
+  getRevisions(postId: number): Observable<PostRevision[]> {
+    return this.http.get<PostRevision[]>(`${this.apiUrl}/${postId}/revisions`);
+  }
+
+  restoreRevision(postId: number, revisionId: number): Observable<PostDetail> {
+    return this.http.post<PostDetail>(`${this.apiUrl}/${postId}/revisions/${revisionId}/restore`, {});
   }
 
   addComment(id: number, comment: CreateCommentRequest): Observable<Comment> {

@@ -13,15 +13,18 @@ public interface IPostRepository
         string? searchTerm = null,
         bool includeDrafts = false,
         string? sort = null,
-        string? status = null);
+        string? status = null,
+        int? authorIdFilter = null);
     Task<PostDto?> GetPostBySlugAsync(string slug, bool includeUnapprovedComments = false);
     Task<PostDto?> GetPostByIdAsync(int id, bool includeUnapprovedComments = true);
     Task<IEnumerable<PostListDto>> GetFeaturedPostsAsync(int count = 5);
     Task<IEnumerable<PostListDto>> GetRelatedPostsAsync(string slug, int count = 3);
     Task<Post> CreatePostAsync(CreatePostDto dto, int authorId);
-    Task<Post?> UpdatePostAsync(UpdatePostDto dto);
+    Task<Post?> UpdatePostAsync(UpdatePostDto dto, int editorUserId);
     Task<bool> SetPublishStatusAsync(int id, bool isPublished);
     Task<bool> DeletePostAsync(int id);
+    Task<IEnumerable<PostRevisionDto>> GetRevisionsAsync(int postId);
+    Task<PostDto?> RestoreRevisionAsync(int postId, int revisionId, int editorUserId);
     Task IncrementViewCountAsync(int id);
     Task<CommentDto> AddCommentAsync(CreateCommentDto dto, bool autoApprove = false);
     Task<IEnumerable<AdminCommentDto>> GetCommentsAsync(string? status = null);
@@ -52,9 +55,16 @@ public enum DeleteCategoryResult
 public interface IAuthService
 {
     Task<AuthResponseDto?> LoginAsync(LoginDto dto);
+    Task<AuthResponseDto?> RefreshAsync(string refreshToken);
+    Task LogoutAsync(int? userId, string? refreshToken);
+    Task RequestPasswordResetAsync(string email);
+    Task<(bool Success, string? Error)> ResetPasswordAsync(ResetPasswordDto dto);
     Task<User?> GetUserByIdAsync(int id);
     Task<UserProfileDto?> UpdateProfileAsync(int userId, UpdateProfileDto dto);
     Task<(bool Success, string? Error)> ChangePasswordAsync(int userId, ChangePasswordDto dto);
+    Task<IEnumerable<AdminUserDto>> GetAllUsersAsync();
+    Task<(AdminUserDto? User, string? Error)> CreateUserAsync(CreateUserDto dto);
+    Task<(AdminUserDto? User, string? Error)> UpdateUserAsync(int id, UpdateUserDto dto, int actingUserId);
 }
 
 public interface IContactRepository
@@ -76,4 +86,14 @@ public interface IHtmlSanitizerService
 {
     string Sanitize(string html);
     string StripHtml(string html);
+}
+
+public interface IEmailService
+{
+    Task SendEmailAsync(string toEmail, string subject, string htmlBody, CancellationToken cancellationToken = default);
+}
+
+public interface IMediaStorageService
+{
+    Task<UploadResultDto> SaveImageAsync(Stream content, string extension, string contentType, long length, CancellationToken cancellationToken = default);
 }

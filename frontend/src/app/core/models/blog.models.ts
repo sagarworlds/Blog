@@ -29,12 +29,14 @@ export interface PostList {
   createdAt: string;
   publishedAt?: string;
   isPublished: boolean;
+  isScheduled: boolean;
   isFeatured: boolean;
   viewCount: number;
   readingTimeMinutes: number;
   categoryName: string;
   categorySlug: string;
   categoryColor: string;
+  authorId: number;
   authorName: string;
   tags: string[];
   tagDetails: TagRef[];
@@ -73,6 +75,7 @@ export interface PostDetail {
   updatedAt?: string;
   publishedAt?: string;
   isPublished: boolean;
+  isScheduled: boolean;
   isFeatured: boolean;
   viewCount: number;
   readingTimeMinutes: number;
@@ -81,6 +84,7 @@ export interface PostDetail {
   categoryId: number;
   categoryName: string;
   categorySlug: string;
+  authorId: number;
   authorName: string;
   authorBio?: string;
   authorAvatar?: string;
@@ -96,6 +100,7 @@ export interface CreatePostRequest {
   coverImage: string;
   isPublished: boolean;
   isFeatured: boolean;
+  publishedAt?: string | null;
   metaTitle?: string;
   metaDescription?: string;
   categoryId: number;
@@ -104,6 +109,19 @@ export interface CreatePostRequest {
 
 export interface UpdatePostRequest extends CreatePostRequest {
   id: number;
+  changeNote?: string;
+}
+
+export interface PostRevision {
+  id: number;
+  postId: number;
+  title: string;
+  summary: string;
+  content: string;
+  coverImage: string;
+  editedByName: string;
+  changeNote?: string;
+  createdAt: string;
 }
 
 export interface CreateCategoryRequest {
@@ -152,6 +170,7 @@ export interface NewsletterSubscribeResult {
 export interface DashboardStats {
   totalPosts: number;
   publishedPosts: number;
+  scheduledPosts: number;
   draftPosts: number;
   totalViews: number;
   categoriesCount: number;
@@ -160,6 +179,7 @@ export interface DashboardStats {
   pendingComments: number;
   totalComments: number;
   newsletterSubscribers: number;
+  usersCount: number;
 }
 
 export interface UploadResult {
@@ -170,12 +190,14 @@ export interface UploadResult {
 
 export interface AuthResponse {
   token: string;
+  refreshToken: string;
+  userId: number;
   username: string;
   email: string;
   fullName: string;
   bio?: string;
   avatarUrl?: string;
-  role: string;
+  role: 'Admin' | 'Editor' | 'Author' | string;
   expiresAt: string;
 }
 
@@ -187,6 +209,30 @@ export interface UserProfile {
   fullName: string;
   bio?: string;
   avatarUrl?: string;
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  email: string;
+  fullName: string;
+  role: 'Admin' | 'Editor' | 'Author' | string;
+  isActive: boolean;
+  createdAt: string;
+  postCount: number;
+}
+
+export interface CreateUserRequest {
+  username: string;
+  email: string;
+  fullName: string;
+  password: string;
+  role: 'Admin' | 'Editor' | 'Author';
+}
+
+export interface UpdateUserRequest {
+  role: 'Admin' | 'Editor' | 'Author';
+  isActive: boolean;
 }
 
 export interface UpdateProfileRequest {

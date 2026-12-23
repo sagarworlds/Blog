@@ -1,4 +1,5 @@
 using Blog.Core.DTOs;
+using Blog.Core.Entities;
 using Blog.Core.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +8,7 @@ namespace Blog.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = AppRoles.AdminOrEditor)]
 public class CommentsController : ControllerBase
 {
     private readonly IPostRepository _postRepository;

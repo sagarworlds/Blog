@@ -27,6 +27,21 @@ services:
       Jwt__Audience: BlogClient
       Site__FrontendUrl: ${SITE_FRONTEND_URL:-http://localhost:4000}
       Cors__AllowedOrigins__0: ${SITE_FRONTEND_URL:-http://localhost:4000}
+      Jwt__ExpiryMinutes: ${JWT_EXPIRY_MINUTES:-60}
+      Jwt__RefreshTokenDays: ${REFRESH_TOKEN_DAYS:-7}
+      Email__Enabled: ${EMAIL_ENABLED:-false}
+      Email__Host: ${EMAIL_HOST:-}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__UseSsl: ${EMAIL_USE_SSL:-true}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-noreply@yourdomain.com}
+      Email__FromName: ${EMAIL_FROM_NAME:-TechPulse Blog}
+      Email__AdminNotificationTo: ${EMAIL_ADMIN_NOTIFICATION_TO:-}
+      Storage__Provider: ${STORAGE_PROVIDER:-Local}
+      Storage__AzureBlobConnectionString: ${AZURE_BLOB_CONNECTION_STRING:-}
+      Storage__AzureBlobContainer: ${AZURE_BLOB_CONTAINER:-blog-uploads}
+      Storage__AzurePublicBaseUrl: ${AZURE_BLOB_PUBLIC_BASE_URL:-}
       AdminSeed__Email: ${ADMIN_EMAIL:-admin@blog.com}
       AdminSeed__Password: ${ADMIN_PASSWORD:-ChangeMe_AdminPassword!2026}
     ports:
@@ -49,6 +64,7 @@ services:
     environment:
       PORT: 4000
       API_URL: http://api:8080
+      SITE_URL: ${SITE_FRONTEND_URL:-http://localhost:4000}
     ports:
       - "4000:4000"
     depends_on:

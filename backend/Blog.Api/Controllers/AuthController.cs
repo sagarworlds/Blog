@@ -27,6 +27,41 @@ public class AuthController : ControllerBase
         return Ok(response);
     }
 
+    [HttpPost("refresh")]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult<AuthResponseDto>> Refresh([FromBody] RefreshTokenRequestDto dto)
+    {
+        var response = await _authService.RefreshAsync(dto.RefreshToken);
+        if (response == null) return Unauthorized(new { message = "Invalid or expired refresh token." });
+        return Ok(response);
+    }
+
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout([FromBody] LogoutRequestDto? dto)
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        int? userId = int.TryParse(userIdClaim, out var parsed) ? parsed : null;
+        await _authService.LogoutAsync(userId, dto?.RefreshToken);
+        return Ok(new { message = "Signed out successfully." });
+    }
+
+    [HttpPost("forgot-password")]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
+    {
+        await _authService.RequestPasswordResetAsync(dto.Email);
+        return Ok(new { message = "If an account exists for that email, a password reset link has been sent." });
+    }
+
+    [HttpPost("reset-password")]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
+    {
+        var (success, error) = await _authService.ResetPasswordAsync(dto);
+        if (!success) return BadRequest(new { message = error });
+        return Ok(new { message = "Password has been reset. You can now sign in." });
+    }
+
     [HttpGet("me")]
     [Authorize]
     public async Task<ActionResult<UserProfileDto>> GetCurrentUser()

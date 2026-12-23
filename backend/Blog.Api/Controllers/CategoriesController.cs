@@ -1,4 +1,5 @@
 using Blog.Core.DTOs;
+using Blog.Core.Entities;
 using Blog.Core.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -33,7 +34,7 @@ public class CategoriesController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AdminOrEditor)]
     public async Task<ActionResult<CategoryDto>> CreateCategory([FromBody] CreateCategoryDto dto)
     {
         var category = await _categoryRepository.CreateCategoryAsync(dto);
@@ -42,7 +43,7 @@ public class CategoriesController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AdminOrEditor)]
     public async Task<ActionResult<CategoryDto>> UpdateCategory(int id, [FromBody] CreateCategoryDto dto)
     {
         var updated = await _categoryRepository.UpdateCategoryAsync(id, dto);
@@ -52,7 +53,7 @@ public class CategoriesController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AdminOrEditor)]
     public async Task<IActionResult> DeleteCategory(int id)
     {
         var result = await _categoryRepository.DeleteCategoryAsync(id);

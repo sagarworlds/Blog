@@ -10,7 +10,6 @@ import { ThemeService } from '../../core/services/theme.service';
   imports: [CommonModule, RouterModule],
   template: `
     <div class="admin-container">
-      <!-- Admin Sidebar Navigation -->
       <aside class="admin-sidebar glass-card">
         <div class="sidebar-header">
           <div class="logo-icon"><i class="ri-pulse-line"></i></div>
@@ -18,27 +17,36 @@ import { ThemeService } from '../../core/services/theme.service';
         </div>
 
         <nav class="sidebar-nav">
-          <a routerLink="/admin/dashboard" routerLinkActive="active" title="Overview">
-            <i class="ri-dashboard-3-line"></i> <span>Overview</span>
-          </a>
-          <a routerLink="/admin/posts" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" title="All Articles">
-            <i class="ri-article-line"></i> <span>All Articles</span>
+          @if (authService.isEditorOrAdmin()) {
+            <a routerLink="/admin/dashboard" routerLinkActive="active" title="Overview">
+              <i class="ri-dashboard-3-line"></i> <span>Overview</span>
+            </a>
+          }
+          <a routerLink="/admin/posts" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" title="Articles">
+            <i class="ri-article-line"></i> <span>{{ authService.isEditorOrAdmin() ? 'All Articles' : 'My Articles' }}</span>
           </a>
           <a routerLink="/admin/posts/new" routerLinkActive="active" class="highlight-link" title="Create Article">
             <i class="ri-add-circle-line"></i> <span>Create Article</span>
           </a>
-          <a routerLink="/admin/categories" routerLinkActive="active" title="Categories">
-            <i class="ri-folders-line"></i> <span>Categories</span>
-          </a>
-          <a routerLink="/admin/comments" routerLinkActive="active" title="Comments">
-            <i class="ri-chat-check-line"></i> <span>Comments</span>
-          </a>
-          <a routerLink="/admin/messages" routerLinkActive="active" title="Contact Messages">
-            <i class="ri-mail-unread-line"></i> <span>Messages</span>
-          </a>
-          <a routerLink="/admin/newsletter" routerLinkActive="active" title="Newsletter">
-            <i class="ri-newspaper-line"></i> <span>Newsletter</span>
-          </a>
+          @if (authService.isEditorOrAdmin()) {
+            <a routerLink="/admin/categories" routerLinkActive="active" title="Categories">
+              <i class="ri-folders-line"></i> <span>Categories</span>
+            </a>
+            <a routerLink="/admin/comments" routerLinkActive="active" title="Comments">
+              <i class="ri-chat-check-line"></i> <span>Comments</span>
+            </a>
+            <a routerLink="/admin/messages" routerLinkActive="active" title="Contact Messages">
+              <i class="ri-mail-unread-line"></i> <span>Messages</span>
+            </a>
+          }
+          @if (authService.isAdmin()) {
+            <a routerLink="/admin/newsletter" routerLinkActive="active" title="Newsletter">
+              <i class="ri-newspaper-line"></i> <span>Newsletter</span>
+            </a>
+            <a routerLink="/admin/users" routerLinkActive="active" title="Team & Roles">
+              <i class="ri-team-line"></i> <span>Users</span>
+            </a>
+          }
           <a routerLink="/admin/profile" routerLinkActive="active" title="Profile & Security">
             <i class="ri-user-settings-line"></i> <span>Profile</span>
           </a>
@@ -54,12 +62,10 @@ import { ThemeService } from '../../core/services/theme.service';
         </div>
       </aside>
 
-      <!-- Main Content Container -->
       <main class="admin-main">
-        <!-- Top Bar -->
         <header class="admin-topbar glass-card">
           <div class="topbar-title">
-            <i class="ri-shield-user-line"></i> Administrator Control Panel
+            <i class="ri-shield-user-line"></i> Editorial Control Panel
           </div>
 
           <div class="topbar-user">
@@ -68,12 +74,11 @@ import { ThemeService } from '../../core/services/theme.service';
             </button>
             <a routerLink="/admin/profile" class="user-badge">
               <span class="user-name">{{ authService.currentUser()?.fullName || authService.currentUser()?.username }}</span>
-              <span class="badge badge-primary">Admin</span>
+              <span class="badge badge-primary">{{ authService.currentUser()?.role }}</span>
             </a>
           </div>
         </header>
 
-        <!-- Router Outlet for Child Admin Components -->
         <div class="admin-page-content">
           <router-outlet></router-outlet>
         </div>
@@ -83,84 +88,22 @@ import { ThemeService } from '../../core/services/theme.service';
   styles: [`
     .admin-container { display: flex; min-height: 100vh; background: var(--bg-primary); }
     .admin-sidebar {
-      width: 260px;
-      padding: 1.75rem 1.25rem;
-      display: flex;
-      flex-direction: column;
-      border-right: 1px solid var(--border-color);
-      border-radius: 0;
-      position: fixed;
-      top: 0;
-      bottom: 0;
-      left: 0;
-      z-index: 100;
-      overflow-y: auto;
+      width: 260px; padding: 1.75rem 1.25rem; display: flex; flex-direction: column;
+      border-right: 1px solid var(--border-color); border-radius: 0;
+      position: fixed; top: 0; bottom: 0; left: 0; z-index: 100; overflow-y: auto;
     }
-    .sidebar-header {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      font-family: 'Outfit', sans-serif;
-      font-weight: 800;
-      font-size: 1.3rem;
-      margin-bottom: 2rem;
-    }
-    .logo-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      background: var(--accent-gradient);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: white;
-      flex-shrink: 0;
-    }
+    .sidebar-header { display: flex; align-items: center; gap: 0.6rem; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 1.3rem; margin-bottom: 2rem; }
+    .logo-icon { width: 34px; height: 34px; border-radius: 8px; background: var(--accent-gradient); display: flex; align-items: center; justify-content: center; color: white; flex-shrink: 0; }
     .sidebar-nav { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; }
-    .sidebar-nav a {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.7rem 0.95rem;
-      border-radius: var(--radius-sm);
-      color: var(--text-secondary);
-      font-weight: 500;
-      font-size: 0.93rem;
-      transition: all 0.2s;
-    }
-    .sidebar-nav a:hover, .sidebar-nav a.active {
-      background: rgba(99, 102, 241, 0.15);
-      color: var(--accent-primary);
-    }
+    .sidebar-nav a { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.95rem; border-radius: var(--radius-sm); color: var(--text-secondary); font-weight: 500; font-size: 0.93rem; transition: all 0.2s; }
+    .sidebar-nav a:hover, .sidebar-nav a.active { background: rgba(99, 102, 241, 0.15); color: var(--accent-primary); }
     .highlight-link { color: var(--accent-primary) !important; font-weight: 600 !important; }
     .sidebar-footer { border-top: 1px solid var(--border-color); padding-top: 1.25rem; margin-top: 1rem; }
     .admin-main { flex: 1; margin-left: 260px; padding: 2rem; display: flex; flex-direction: column; min-width: 0; }
-    .admin-topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 1rem 1.5rem;
-      margin-bottom: 2rem;
-    }
-    .topbar-title {
-      font-family: 'Outfit', sans-serif;
-      font-weight: 700;
-      font-size: 1.1rem;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      color: var(--text-primary);
-    }
+    .admin-topbar { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; margin-bottom: 2rem; }
+    .topbar-title { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; color: var(--text-primary); }
     .topbar-user { display: flex; align-items: center; gap: 1.25rem; }
-    .theme-toggle-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      border: 1px solid var(--border-color);
-      background: var(--bg-input);
-      color: var(--text-primary);
-      cursor: pointer;
-    }
+    .theme-toggle-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-primary); cursor: pointer; }
     .user-badge { display: flex; align-items: center; gap: 0.5rem; }
     .user-name { font-weight: 600; font-size: 0.9rem; }
     @media (max-width: 850px) {

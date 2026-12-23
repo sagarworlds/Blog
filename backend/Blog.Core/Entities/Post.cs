@@ -27,4 +27,5 @@ public class Post
 
     public ICollection<PostTag> PostTags { get; set; } = new List<PostTag>();
     public ICollection<Comment> Comments { get; set; } = new List<Comment>();
+    public ICollection<PostRevision> Revisions { get; set; } = new List<PostRevision>();
 }

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using Blog.Core.Interfaces;
 using Blog.Infrastructure.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -5,8 +7,22 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Blog.Tests;
+
+public record SentEmail(string To, string Subject, string HtmlBody);
+
+public class RecordingEmailService : IEmailService
+{
+    public ConcurrentBag<SentEmail> SentEmails { get; } = new();
+
+    public Task SendEmailAsync(string toEmail, string subject, string htmlBody, CancellationToken cancellationToken = default)
+    {
+        SentEmails.Add(new SentEmail(toEmail, subject, htmlBody));
+        return Task.CompletedTask;
+    }
+}
 
 public class BlogApiFactory : WebApplicationFactory<Program>
 {
@@ -15,6 +31,7 @@ public class BlogApiFactory : WebApplicationFactory<Program>
     public const string FrontendUrl = "https://blog.example.com";
 
     private readonly SqliteConnection _connection;
+    public RecordingEmailService EmailRecorder { get; } = new();
 
     public BlogApiFactory()
     {
@@ -31,9 +48,13 @@ public class BlogApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Site:FrontendUrl", FrontendUrl);
         builder.UseSetting("AdminSeed:Email", AdminEmail);
         builder.UseSetting("AdminSeed:Password", AdminPassword);
+        builder.UseSetting("Email:AdminNotificationTo", "ops@test.com");
 
         builder.ConfigureServices(services =>
         {
+            services.RemoveAll<IEmailService>();
+            services.AddSingleton<IEmailService>(EmailRecorder);
+
             services.AddDbContext<BlogDbContext>(options =>
                 options.UseSqlite(_connection));
 

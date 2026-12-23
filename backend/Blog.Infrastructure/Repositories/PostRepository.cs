@@ -26,28 +26,34 @@ public class PostRepository : IPostRepository
         string? searchTerm = null,
         bool includeDrafts = false,
         string? sort = null,
-        string? status = null)
+        string? status = null,
+        int? authorIdFilter = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
+        var now = DateTime.UtcNow;
 
         var query = _context.Posts.AsNoTracking().AsQueryable();
 
+        if (authorIdFilter.HasValue)
+        {
+            query = query.Where(p => p.AuthorId == authorIdFilter.Value);
+        }
+
         if (!includeDrafts)
         {
-            query = query.Where(p => p.IsPublished);
+            query = query.Where(p => p.IsPublished && (!p.PublishedAt.HasValue || p.PublishedAt <= now));
         }
         else if (!string.IsNullOrWhiteSpace(status))
         {
             var normalizedStatus = status.Trim().ToLowerInvariant();
-            if (normalizedStatus == "published")
+            query = normalizedStatus switch
             {
-                query = query.Where(p => p.IsPublished);
-            }
-            else if (normalizedStatus == "draft")
-            {
-                query = query.Where(p => !p.IsPublished);
-            }
+                "published" => query.Where(p => p.IsPublished && (!p.PublishedAt.HasValue || p.PublishedAt <= now)),
+                "scheduled" => query.Where(p => p.IsPublished && p.PublishedAt.HasValue && p.PublishedAt > now),
+                "draft" => query.Where(p => !p.IsPublished),
+                _ => query
+            };
         }
 
         if (!string.IsNullOrWhiteSpace(categorySlug))
@@ -95,12 +101,14 @@ public class PostRepository : IPostRepository
                 CreatedAt = p.CreatedAt,
                 PublishedAt = p.PublishedAt,
                 IsPublished = p.IsPublished,
+                IsScheduled = p.IsPublished && p.PublishedAt.HasValue && p.PublishedAt > now,
                 IsFeatured = p.IsFeatured,
                 ViewCount = p.ViewCount,
                 ReadingTimeMinutes = p.ReadingTimeMinutes,
                 CategoryName = p.Category.Name,
                 CategorySlug = p.Category.Slug,
                 CategoryColor = p.Category.ColorCode,
+                AuthorId = p.AuthorId,
                 AuthorName = p.Author.FullName,
                 Tags = p.PostTags.Select(pt => pt.Tag.Name).ToList(),
                 TagDetails = p.PostTags.Select(pt => new TagRefDto
@@ -153,10 +161,11 @@ public class PostRepository : IPostRepository
     public async Task<IEnumerable<PostListDto>> GetFeaturedPostsAsync(int count = 5)
     {
         count = Math.Clamp(count, 1, 20);
+        var now = DateTime.UtcNow;
 
         return await _context.Posts
             .AsNoTracking()
-            .Where(p => p.IsPublished && p.IsFeatured)
+            .Where(p => p.IsPublished && (!p.PublishedAt.HasValue || p.PublishedAt <= now) && p.IsFeatured)
             .OrderByDescending(p => p.PublishedAt ?? p.CreatedAt)
             .Take(count)
             .Select(p => new PostListDto
@@ -169,12 +178,14 @@ public class PostRepository : IPostRepository
                 CreatedAt = p.CreatedAt,
                 PublishedAt = p.PublishedAt,
                 IsPublished = p.IsPublished,
+                IsScheduled = false,
                 IsFeatured = p.IsFeatured,
                 ViewCount = p.ViewCount,
                 ReadingTimeMinutes = p.ReadingTimeMinutes,
                 CategoryName = p.Category.Name,
                 CategorySlug = p.Category.Slug,
                 CategoryColor = p.Category.ColorCode,
+                AuthorId = p.AuthorId,
                 AuthorName = p.Author.FullName,
                 Tags = p.PostTags.Select(pt => pt.Tag.Name).ToList(),
                 TagDetails = p.PostTags.Select(pt => new TagRefDto
@@ -191,6 +202,7 @@ public class PostRepository : IPostRepository
     {
         count = Math.Clamp(count, 1, 10);
         var normalizedSlug = slug.Trim().ToLowerInvariant();
+        var now = DateTime.UtcNow;
 
         var source = await _context.Posts
             .AsNoTracking()
@@ -206,9 +218,9 @@ public class PostRepository : IPostRepository
         if (source == null) return Enumerable.Empty<PostListDto>();
 
         var tagIds = source.TagIds;
-        var candidates = await _context.Posts
+        return await _context.Posts
             .AsNoTracking()
-            .Where(p => p.IsPublished && p.Id != source.Id &&
+            .Where(p => p.IsPublished && (!p.PublishedAt.HasValue || p.PublishedAt <= now) && p.Id != source.Id &&
                         (p.CategoryId == source.CategoryId || p.PostTags.Any(pt => tagIds.Contains(pt.TagId))))
             .OrderByDescending(p => p.PostTags.Count(pt => tagIds.Contains(pt.TagId)))
             .ThenByDescending(p => p.CategoryId == source.CategoryId)
@@ -224,12 +236,14 @@ public class PostRepository : IPostRepository
                 CreatedAt = p.CreatedAt,
                 PublishedAt = p.PublishedAt,
                 IsPublished = p.IsPublished,
+                IsScheduled = false,
                 IsFeatured = p.IsFeatured,
                 ViewCount = p.ViewCount,
                 ReadingTimeMinutes = p.ReadingTimeMinutes,
                 CategoryName = p.Category.Name,
                 CategorySlug = p.Category.Slug,
                 CategoryColor = p.Category.ColorCode,
+                AuthorId = p.AuthorId,
                 AuthorName = p.Author.FullName,
                 Tags = p.PostTags.Select(pt => pt.Tag.Name).ToList(),
                 TagDetails = p.PostTags.Select(pt => new TagRefDto
@@ -240,8 +254,6 @@ public class PostRepository : IPostRepository
                 CommentCount = p.Comments.Count(c => c.IsApproved)
             })
             .ToListAsync();
-
-        return candidates;
     }
 
     public async Task<Post> CreatePostAsync(CreatePostDto dto, int authorId)
@@ -249,6 +261,7 @@ public class PostRepository : IPostRepository
         var slug = await GenerateUniqueSlugAsync(dto.Title);
         var sanitizedContent = _sanitizer.Sanitize(dto.Content);
         var readingTime = CalculateReadingTime(sanitizedContent);
+        var publishedAt = ResolvePublishedAt(dto.IsPublished, dto.PublishedAt, existingPublishedAt: null);
 
         var post = new Post
         {
@@ -264,7 +277,7 @@ public class PostRepository : IPostRepository
             CategoryId = dto.CategoryId,
             AuthorId = authorId,
             CreatedAt = DateTime.UtcNow,
-            PublishedAt = dto.IsPublished ? DateTime.UtcNow : null,
+            PublishedAt = publishedAt,
             ReadingTimeMinutes = readingTime
         };
 
@@ -279,13 +292,26 @@ public class PostRepository : IPostRepository
         return post;
     }
 
-    public async Task<Post?> UpdatePostAsync(UpdatePostDto dto)
+    public async Task<Post?> UpdatePostAsync(UpdatePostDto dto, int editorUserId)
     {
         var post = await _context.Posts
             .Include(p => p.PostTags)
             .FirstOrDefaultAsync(p => p.Id == dto.Id);
 
         if (post == null) return null;
+
+        // Snapshot previous version before mutating
+        _context.PostRevisions.Add(new PostRevision
+        {
+            PostId = post.Id,
+            Title = post.Title,
+            Summary = post.Summary,
+            Content = post.Content,
+            CoverImage = post.CoverImage,
+            EditedByUserId = editorUserId,
+            ChangeNote = string.IsNullOrWhiteSpace(dto.ChangeNote) ? "Updated article" : dto.ChangeNote.Trim(),
+            CreatedAt = DateTime.UtcNow
+        });
 
         var sanitizedContent = _sanitizer.Sanitize(dto.Content);
 
@@ -300,11 +326,7 @@ public class PostRepository : IPostRepository
         post.CategoryId = dto.CategoryId;
         post.UpdatedAt = DateTime.UtcNow;
         post.ReadingTimeMinutes = CalculateReadingTime(sanitizedContent);
-
-        if (!post.IsPublished && dto.IsPublished && post.PublishedAt == null)
-        {
-            post.PublishedAt = DateTime.UtcNow;
-        }
+        post.PublishedAt = ResolvePublishedAt(dto.IsPublished, dto.PublishedAt, post.PublishedAt);
         post.IsPublished = dto.IsPublished;
 
         _context.PostTags.RemoveRange(post.PostTags);
@@ -316,6 +338,61 @@ public class PostRepository : IPostRepository
         }
 
         return post;
+    }
+
+    public async Task<IEnumerable<PostRevisionDto>> GetRevisionsAsync(int postId)
+    {
+        return await _context.PostRevisions
+            .AsNoTracking()
+            .Where(r => r.PostId == postId)
+            .OrderByDescending(r => r.CreatedAt)
+            .Select(r => new PostRevisionDto
+            {
+                Id = r.Id,
+                PostId = r.PostId,
+                Title = r.Title,
+                Summary = r.Summary,
+                Content = r.Content,
+                CoverImage = r.CoverImage,
+                EditedByName = r.EditedByUser != null ? r.EditedByUser.FullName : "System",
+                ChangeNote = r.ChangeNote,
+                CreatedAt = r.CreatedAt
+            })
+            .ToListAsync();
+    }
+
+    public async Task<PostDto?> RestoreRevisionAsync(int postId, int revisionId, int editorUserId)
+    {
+        var post = await _context.Posts.FindAsync(postId);
+        var revision = await _context.PostRevisions
+            .FirstOrDefaultAsync(r => r.Id == revisionId && r.PostId == postId);
+
+        if (post == null || revision == null) return null;
+
+        // Snapshot current version before restoring
+        _context.PostRevisions.Add(new PostRevision
+        {
+            PostId = post.Id,
+            Title = post.Title,
+            Summary = post.Summary,
+            Content = post.Content,
+            CoverImage = post.CoverImage,
+            EditedByUserId = editorUserId,
+            ChangeNote = $"Before restoring revision #{revisionId}",
+            CreatedAt = DateTime.UtcNow
+        });
+
+        var sanitizedContent = _sanitizer.Sanitize(revision.Content);
+        post.Title = revision.Title;
+        post.Slug = await GenerateUniqueSlugAsync(revision.Title, excludePostId: post.Id);
+        post.Summary = revision.Summary;
+        post.Content = sanitizedContent;
+        post.CoverImage = revision.CoverImage;
+        post.ReadingTimeMinutes = CalculateReadingTime(sanitizedContent);
+        post.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return await GetPostByIdAsync(post.Id, includeUnapprovedComments: true);
     }
 
     public async Task<bool> SetPublishStatusAsync(int id, bool isPublished)
@@ -426,6 +503,7 @@ public class PostRepository : IPostRepository
 
     public async Task<IEnumerable<TagDto>> GetAllTagsAsync()
     {
+        var now = DateTime.UtcNow;
         return await _context.Tags
             .AsNoTracking()
             .OrderBy(t => t.Name)
@@ -434,7 +512,8 @@ public class PostRepository : IPostRepository
                 Id = t.Id,
                 Name = t.Name,
                 Slug = t.Slug,
-                PostCount = t.PostTags.Count(pt => pt.Post.IsPublished)
+                PostCount = t.PostTags.Count(pt =>
+                    pt.Post.IsPublished && (!pt.Post.PublishedAt.HasValue || pt.Post.PublishedAt <= now))
             })
             .ToListAsync();
     }
@@ -451,8 +530,10 @@ public class PostRepository : IPostRepository
 
     public async Task<DashboardStatsDto> GetDashboardStatsAsync()
     {
+        var now = DateTime.UtcNow;
         var totalPosts = await _context.Posts.CountAsync();
-        var publishedPosts = await _context.Posts.CountAsync(p => p.IsPublished);
+        var livePublished = await _context.Posts.CountAsync(p => p.IsPublished && (!p.PublishedAt.HasValue || p.PublishedAt <= now));
+        var scheduledPosts = await _context.Posts.CountAsync(p => p.IsPublished && p.PublishedAt.HasValue && p.PublishedAt > now);
         var totalViews = await _context.Posts.SumAsync(p => (long)p.ViewCount);
         var categoriesCount = await _context.Categories.CountAsync();
         var totalMessages = await _context.ContactMessages.CountAsync();
@@ -460,20 +541,40 @@ public class PostRepository : IPostRepository
         var totalComments = await _context.Comments.CountAsync();
         var pendingComments = await _context.Comments.CountAsync(c => !c.IsApproved);
         var subscribers = await _context.NewsletterSubscribers.CountAsync(s => s.IsActive);
+        var usersCount = await _context.Users.CountAsync(u => u.IsActive);
 
         return new DashboardStatsDto
         {
             TotalPosts = totalPosts,
-            PublishedPosts = publishedPosts,
-            DraftPosts = totalPosts - publishedPosts,
+            PublishedPosts = livePublished,
+            ScheduledPosts = scheduledPosts,
+            DraftPosts = totalPosts - livePublished - scheduledPosts,
             TotalViews = totalViews,
             CategoriesCount = categoriesCount,
             TotalMessages = totalMessages,
             UnreadMessages = unreadMessages,
             PendingComments = pendingComments,
             TotalComments = totalComments,
-            NewsletterSubscribers = subscribers
+            NewsletterSubscribers = subscribers,
+            UsersCount = usersCount
         };
+    }
+
+    private static DateTime? ResolvePublishedAt(bool isPublished, DateTime? requested, DateTime? existingPublishedAt)
+    {
+        if (requested.HasValue)
+        {
+            return requested.Value.Kind == DateTimeKind.Utc
+                ? requested.Value
+                : DateTime.SpecifyKind(requested.Value, DateTimeKind.Utc);
+        }
+
+        if (isPublished)
+        {
+            return existingPublishedAt ?? DateTime.UtcNow;
+        }
+
+        return existingPublishedAt;
     }
 
     private async Task AttachTagsToPost(int postId, List<string> tagNames)
@@ -519,6 +620,7 @@ public class PostRepository : IPostRepository
 
     private static PostDto MapToDto(Post p, bool includeUnapprovedComments)
     {
+        var now = DateTime.UtcNow;
         var tagDetails = p.PostTags
             .Select(pt => new TagRefDto { Name = pt.Tag.Name, Slug = pt.Tag.Slug })
             .ToList();
@@ -535,6 +637,7 @@ public class PostRepository : IPostRepository
             UpdatedAt = p.UpdatedAt,
             PublishedAt = p.PublishedAt,
             IsPublished = p.IsPublished,
+            IsScheduled = p.IsPublished && p.PublishedAt.HasValue && p.PublishedAt > now,
             IsFeatured = p.IsFeatured,
             ViewCount = p.ViewCount,
             ReadingTimeMinutes = p.ReadingTimeMinutes,
@@ -543,6 +646,7 @@ public class PostRepository : IPostRepository
             CategoryId = p.CategoryId,
             CategoryName = p.Category.Name,
             CategorySlug = p.Category.Slug,
+            AuthorId = p.AuthorId,
             AuthorName = p.Author.FullName,
             AuthorBio = p.Author.Bio,
             AuthorAvatar = p.Author.AvatarUrl,

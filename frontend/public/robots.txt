@@ -2,5 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password
 
-Sitemap: http://localhost:4200/sitemap.xml
+# Dynamic Sitemap directive is served by Angular SSR (SITE_URL) and the .NET API (Site:FrontendUrl).

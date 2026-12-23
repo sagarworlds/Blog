@@ -63,6 +63,10 @@ import { environment } from '../../../environments/environment';
             />
           </div>
 
+          <div class="forgot-link-row">
+            <a routerLink="/forgot-password" class="forgot-link">Forgot password?</a>
+          </div>
+
           <button type="submit" [disabled]="loading" class="btn btn-primary" style="width:100%; padding:0.9rem;">
             <i class="ri-login-box-line"></i> {{ loading ? 'Authenticating...' : 'Sign In to Dashboard' }}
           </button>
@@ -134,6 +138,9 @@ import { environment } from '../../../environments/environment';
     }
     .login-footer a { color: var(--text-secondary); }
     .login-footer a:hover { color: var(--accent-primary); }
+    .forgot-link-row { text-align: right; margin: -0.5rem 0 1.25rem; }
+    .forgot-link { font-size: 0.85rem; color: var(--accent-primary); }
+    .forgot-link:hover { text-decoration: underline; }
   `]
 })
 export class LoginComponent implements OnInit {
@@ -175,7 +182,9 @@ export class LoginComponent implements OnInit {
       next: () => {
         this.loading = false;
         this.toastService.success('Signed in successfully.');
-        this.router.navigateByUrl(this.returnUrl);
+        const defaultTarget = this.authService.isEditorOrAdmin() ? '/admin/dashboard' : '/admin/posts';
+        const target = this.returnUrl && this.returnUrl !== '/admin' ? this.returnUrl : defaultTarget;
+        this.router.navigateByUrl(target);
       },
       error: (err) => {
         this.loading = false;

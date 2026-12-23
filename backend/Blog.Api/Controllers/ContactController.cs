@@ -1,4 +1,6 @@
+using System.Net;
 using Blog.Core.DTOs;
+using Blog.Core.Entities;
 using Blog.Core.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,10 +13,20 @@ namespace Blog.Api.Controllers;
 public class ContactController : ControllerBase
 {
     private readonly IContactRepository _contactRepository;
+    private readonly IEmailService _emailService;
+    private readonly IConfiguration _configuration;
+    private readonly ILogger<ContactController> _logger;
 
-    public ContactController(IContactRepository contactRepository)
+    public ContactController(
+        IContactRepository contactRepository,
+        IEmailService emailService,
+        IConfiguration configuration,
+        ILogger<ContactController> logger)
     {
         _contactRepository = contactRepository;
+        _emailService = emailService;
+        _configuration = configuration;
+        _logger = logger;
     }
 
     [HttpPost]
@@ -22,11 +34,31 @@ public class ContactController : ControllerBase
     public async Task<ActionResult<ContactMessageDto>> SubmitContactForm([FromBody] ContactFormDto dto)
     {
         var result = await _contactRepository.AddMessageAsync(dto);
+
+        var notifyTo = _configuration["Email:AdminNotificationTo"];
+        if (!string.IsNullOrWhiteSpace(notifyTo))
+        {
+            try
+            {
+                var body = $"""
+                    <h3>New Contact Inquiry</h3>
+                    <p><strong>From:</strong> {WebUtility.HtmlEncode(result.Name)} ({WebUtility.HtmlEncode(result.Email)})</p>
+                    <p><strong>Subject:</strong> {WebUtility.HtmlEncode(result.Subject)}</p>
+                    <p>{WebUtility.HtmlEncode(result.Message)}</p>
+                    """;
+                await _emailService.SendEmailAsync(notifyTo, $"[TechPulse Contact] {result.Subject}", body);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to send contact notification email for message {MessageId}.", result.Id);
+            }
+        }
+
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
     [HttpGet]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AdminOrEditor)]
     public async Task<ActionResult<IEnumerable<ContactMessageDto>>> GetMessages()
     {
         var messages = await _contactRepository.GetAllMessagesAsync();
@@ -34,7 +66,7 @@ public class ContactController : ControllerBase
     }
 
     [HttpPut("{id:int}/read")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AdminOrEditor)]
     public async Task<IActionResult> MarkAsRead(int id)
     {
         var success = await _contactRepository.MarkAsReadAsync(id);
@@ -43,7 +75,7 @@ public class ContactController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AdminOrEditor)]
     public async Task<IActionResult> DeleteMessage(int id)
     {
         var success = await _contactRepository.DeleteMessageAsync(id);

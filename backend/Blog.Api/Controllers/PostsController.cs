@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Blog.Core.DTOs;
+using Blog.Core.Entities;
 using Blog.Core.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,18 +29,26 @@ public class PostsController : ControllerBase
         [FromQuery] string? tag = null,
         [FromQuery] string? search = null,
         [FromQuery] string? sort = null,
-        [FromQuery] string? status = null)
+        [FromQuery] string? status = null,
+        [FromQuery] bool mine = false)
     {
-        bool isAdmin = User.IsInRole("Admin");
+        bool isAdminOrEditor = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Editor);
+        bool isAuthor = User.IsInRole(AppRoles.Author);
+        int? currentUserId = GetCurrentUserId();
+
+        bool includeDrafts = isAdminOrEditor || (mine && isAuthor && currentUserId.HasValue);
+        int? authorFilter = mine && currentUserId.HasValue && !isAdminOrEditor ? currentUserId : null;
+
         var result = await _postRepository.GetPostsAsync(
             page,
             pageSize,
             category,
             tag,
             search,
-            includeDrafts: isAdmin,
+            includeDrafts: includeDrafts,
             sort: sort,
-            status: isAdmin ? status : null);
+            status: includeDrafts ? status : null,
+            authorIdFilter: authorFilter);
         return Ok(result);
     }
 
@@ -62,7 +71,7 @@ public class PostsController : ControllerBase
     public async Task<ActionResult<IEnumerable<PostListDto>>> GetRelatedPosts(string slug, [FromQuery] int count = 3)
     {
         var source = await _postRepository.GetPostBySlugAsync(slug);
-        if (source == null || (!source.IsPublished && !User.IsInRole("Admin")))
+        if (source == null || !CanViewPost(source))
         {
             return NotFound(new { message = "Post not found" });
         }
@@ -74,14 +83,14 @@ public class PostsController : ControllerBase
     [HttpGet("{slug}")]
     public async Task<ActionResult<PostDto>> GetPostBySlug(string slug)
     {
-        bool isAdmin = User.IsInRole("Admin");
         var post = await _postRepository.GetPostBySlugAsync(slug, includeUnapprovedComments: false);
-        if (post == null || (!post.IsPublished && !isAdmin))
+        if (post == null || !CanViewPost(post))
         {
             return NotFound(new { message = "Post not found" });
         }
 
-        if (post.IsPublished && !isAdmin)
+        bool isStaff = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Editor) || User.IsInRole(AppRoles.Author);
+        if (post.IsPublished && !post.IsScheduled && !isStaff)
         {
             await _postRepository.IncrementViewCountAsync(post.Id);
             post.ViewCount++;
@@ -91,16 +100,17 @@ public class PostsController : ControllerBase
     }
 
     [HttpGet("id/{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AnyStaff)]
     public async Task<ActionResult<PostDto>> GetPostById(int id)
     {
         var post = await _postRepository.GetPostByIdAsync(id, includeUnapprovedComments: true);
         if (post == null) return NotFound(new { message = "Post not found" });
+        if (!CanManagePost(post.AuthorId)) return Forbid();
         return Ok(post);
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AnyStaff)]
     public async Task<ActionResult<PostDto>> CreatePost([FromBody] CreatePostDto dto)
     {
         if (!await _categoryRepository.ExistsAsync(dto.CategoryId))
@@ -108,50 +118,87 @@ public class PostsController : ControllerBase
             return BadRequest(new { message = "Selected category does not exist." });
         }
 
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (!int.TryParse(userIdClaim, out var authorId))
-        {
-            return Unauthorized();
-        }
+        var authorId = GetCurrentUserId();
+        if (!authorId.HasValue) return Unauthorized();
 
-        var post = await _postRepository.CreatePostAsync(dto, authorId);
+        var post = await _postRepository.CreatePostAsync(dto, authorId.Value);
         var createdDto = await _postRepository.GetPostByIdAsync(post.Id, includeUnapprovedComments: true);
         return CreatedAtAction(nameof(GetPostById), new { id = post.Id }, createdDto);
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AnyStaff)]
     public async Task<ActionResult<PostDto>> UpdatePost(int id, [FromBody] UpdatePostDto dto)
     {
         if (id != dto.Id) return BadRequest(new { message = "ID mismatch" });
+
+        var existing = await _postRepository.GetPostByIdAsync(id, includeUnapprovedComments: true);
+        if (existing == null) return NotFound(new { message = "Post not found" });
+        if (!CanManagePost(existing.AuthorId)) return Forbid();
+
         if (!await _categoryRepository.ExistsAsync(dto.CategoryId))
         {
             return BadRequest(new { message = "Selected category does not exist." });
         }
 
-        var updated = await _postRepository.UpdatePostAsync(dto);
-        if (updated == null) return NotFound(new { message = "Post not found" });
+        var editorUserId = GetCurrentUserId();
+        if (!editorUserId.HasValue) return Unauthorized();
 
+        await _postRepository.UpdatePostAsync(dto, editorUserId.Value);
         var resultDto = await _postRepository.GetPostByIdAsync(id, includeUnapprovedComments: true);
         return Ok(resultDto);
     }
 
     [HttpPatch("{id:int}/publish")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AnyStaff)]
     public async Task<IActionResult> SetPublishStatus(int id, [FromBody] TogglePublishDto dto)
     {
-        var success = await _postRepository.SetPublishStatusAsync(id, dto.IsPublished);
-        if (!success) return NotFound(new { message = "Post not found" });
+        var existing = await _postRepository.GetPostByIdAsync(id, includeUnapprovedComments: true);
+        if (existing == null) return NotFound(new { message = "Post not found" });
+        if (!CanManagePost(existing.AuthorId)) return Forbid();
+
+        await _postRepository.SetPublishStatusAsync(id, dto.IsPublished);
         return Ok(new { id, dto.IsPublished });
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AnyStaff)]
     public async Task<IActionResult> DeletePost(int id)
     {
-        var success = await _postRepository.DeletePostAsync(id);
-        if (!success) return NotFound(new { message = "Post not found" });
+        var existing = await _postRepository.GetPostByIdAsync(id, includeUnapprovedComments: true);
+        if (existing == null) return NotFound(new { message = "Post not found" });
+        if (!CanManagePost(existing.AuthorId)) return Forbid();
+
+        await _postRepository.DeletePostAsync(id);
         return NoContent();
+    }
+
+    [HttpGet("{id:int}/revisions")]
+    [Authorize(Roles = AppRoles.AnyStaff)]
+    public async Task<ActionResult<IEnumerable<PostRevisionDto>>> GetRevisions(int id)
+    {
+        var existing = await _postRepository.GetPostByIdAsync(id, includeUnapprovedComments: true);
+        if (existing == null) return NotFound(new { message = "Post not found" });
+        if (!CanManagePost(existing.AuthorId)) return Forbid();
+
+        var revisions = await _postRepository.GetRevisionsAsync(id);
+        return Ok(revisions);
+    }
+
+    [HttpPost("{id:int}/revisions/{revisionId:int}/restore")]
+    [Authorize(Roles = AppRoles.AnyStaff)]
+    public async Task<ActionResult<PostDto>> RestoreRevision(int id, int revisionId)
+    {
+        var existing = await _postRepository.GetPostByIdAsync(id, includeUnapprovedComments: true);
+        if (existing == null) return NotFound(new { message = "Post not found" });
+        if (!CanManagePost(existing.AuthorId)) return Forbid();
+
+        var editorUserId = GetCurrentUserId();
+        if (!editorUserId.HasValue) return Unauthorized();
+
+        var restored = await _postRepository.RestoreRevisionAsync(id, revisionId, editorUserId.Value);
+        if (restored == null) return NotFound(new { message = "Revision not found" });
+        return Ok(restored);
     }
 
     [HttpPost("{id:int}/comments")]
@@ -161,12 +208,31 @@ public class PostsController : ControllerBase
         if (id != dto.PostId) return BadRequest(new { message = "Post ID mismatch" });
 
         var post = await _postRepository.GetPostByIdAsync(id, includeUnapprovedComments: false);
-        if (post == null || !post.IsPublished)
+        if (post == null || !post.IsPublished || post.IsScheduled)
         {
             return NotFound(new { message = "Post not found" });
         }
 
         var comment = await _postRepository.AddCommentAsync(dto, autoApprove: false);
         return StatusCode(StatusCodes.Status201Created, comment);
+    }
+
+    private int? GetCurrentUserId()
+    {
+        var claim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(claim, out var id) ? id : null;
+    }
+
+    private bool CanManagePost(int authorId)
+    {
+        if (User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Editor)) return true;
+        var currentUserId = GetCurrentUserId();
+        return User.IsInRole(AppRoles.Author) && currentUserId.HasValue && currentUserId.Value == authorId;
+    }
+
+    private bool CanViewPost(PostDto post)
+    {
+        if (post.IsPublished && !post.IsScheduled) return true;
+        return CanManagePost(post.AuthorId);
     }
 }

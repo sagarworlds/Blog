@@ -9,8 +9,20 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using OpenTelemetry.Trace;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// 0. Structured logging via Serilog
+builder.Host.UseSerilog((context, services, configuration) =>
+{
+    configuration
+        .ReadFrom.Configuration(context.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext()
+        .WriteTo.Console();
+});
 
 // 1. Configure Database
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -36,13 +48,33 @@ if (!builder.Environment.IsEnvironment("Testing"))
 
 // 2. Register Repositories and Services
 builder.Services.AddSingleton<IHtmlSanitizerService, HtmlSanitizerService>();
+builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<IPostRepository, PostRepository>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IContactRepository, ContactRepository>();
 builder.Services.AddScoped<INewsletterRepository, NewsletterRepository>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
-// 3. Configure JWT Authentication
+// Media storage provider: Local (default) or AzureBlob
+var webRoot = builder.Environment.WebRootPath ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+var storageProvider = builder.Configuration["Storage:Provider"] ?? "Local";
+if (storageProvider.Equals("AzureBlob", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddSingleton<IMediaStorageService, AzureBlobMediaStorageService>();
+}
+else
+{
+    builder.Services.AddSingleton<IMediaStorageService>(_ => new LocalMediaStorageService(webRoot));
+}
+
+// 3. OpenTelemetry Tracing
+builder.Services.AddOpenTelemetry()
+    .WithTracing(tracing =>
+    {
+        tracing.AddAspNetCoreInstrumentation();
+    });
+
+// 4. Configure JWT Authentication
 var secretKey = builder.Configuration["Jwt:SecretKey"];
 if (string.IsNullOrWhiteSpace(secretKey) || secretKey.Length < 32)
 {
@@ -75,7 +107,7 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
-// 4. Configure CORS from settings
+// 5. Configure CORS from settings
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? new[] { "http://localhost:4200", "https://localhost:4200" };
 
@@ -90,7 +122,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-// 5. Rate Limiting (relaxed in Testing environment)
+// 6. Rate Limiting (relaxed in Testing environment)
 var isTesting = builder.Environment.IsEnvironment("Testing");
 builder.Services.AddRateLimiter(options =>
 {
@@ -113,7 +145,7 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-// 6. Response Caching, Health Checks, Controllers & Swagger
+// 7. Response Caching, Health Checks, Controllers & Swagger
 builder.Services.AddResponseCaching();
 builder.Services.AddHealthChecks();
 builder.Services.AddControllers();
@@ -122,11 +154,10 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// Ensure uploads directory exists for static serving
-var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
 Directory.CreateDirectory(Path.Combine(webRoot, "uploads"));
 
-// 7. Middleware Pipeline
+// 8. Middleware Pipeline
+app.UseSerilogRequestLogging();
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 
@@ -151,7 +182,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapControllers();
 
-// 8. Migrate & Seed Database automatically on startup (skipped in Testing; tests seed explicitly)
+// 9. Migrate & Seed Database automatically on startup (skipped in Testing; tests seed explicitly)
 if (!app.Environment.IsEnvironment("Testing"))
 {
     using var scope = app.Services.CreateScope();

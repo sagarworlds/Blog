@@ -1,4 +1,6 @@
 using Blog.Core.DTOs;
+using Blog.Core.Entities;
+using Blog.Core.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,7 +8,7 @@ namespace Blog.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = AppRoles.AnyStaff)]
 public class UploadsController : ControllerBase
 {
     private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5 MB
@@ -20,11 +22,11 @@ public class UploadsController : ControllerBase
         [".gif"] = new[] { "image/gif" }
     };
 
-    private readonly IWebHostEnvironment _env;
+    private readonly IMediaStorageService _storage;
 
-    public UploadsController(IWebHostEnvironment env)
+    public UploadsController(IMediaStorageService storage)
     {
-        _env = env;
+        _storage = storage;
     }
 
     [HttpPost("image")]
@@ -55,24 +57,8 @@ public class UploadsController : ControllerBase
         }
 
         stream.Position = 0;
-        var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
-        var uploadsDir = Path.Combine(webRoot, "uploads");
-        Directory.CreateDirectory(uploadsDir);
-
-        var fileName = $"{Guid.NewGuid():N}{ext}";
-        var filePath = Path.Combine(uploadsDir, fileName);
-
-        await using (var output = System.IO.File.Create(filePath))
-        {
-            await stream.CopyToAsync(output, cancellationToken);
-        }
-
-        return Ok(new UploadResultDto
-        {
-            Url = $"/uploads/{fileName}",
-            FileName = fileName,
-            Size = file.Length
-        });
+        var result = await _storage.SaveImageAsync(stream, ext, file.ContentType, file.Length, cancellationToken);
+        return Ok(result);
     }
 
     private static async Task<bool> HasValidMagicBytesAsync(Stream stream, string ext, CancellationToken ct)

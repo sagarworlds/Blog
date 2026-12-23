@@ -18,6 +18,7 @@ public class CategoryRepository : ICategoryRepository
 
     public async Task<IEnumerable<CategoryDto>> GetAllCategoriesAsync()
     {
+        var now = DateTime.UtcNow;
         return await _context.Categories
             .AsNoTracking()
             .OrderBy(c => c.Name)
@@ -29,7 +30,7 @@ public class CategoryRepository : ICategoryRepository
                 Description = c.Description,
                 ColorCode = c.ColorCode,
                 Icon = c.Icon,
-                PostCount = c.Posts.Count(p => p.IsPublished)
+                PostCount = c.Posts.Count(p => p.IsPublished && (!p.PublishedAt.HasValue || p.PublishedAt <= now))
             })
             .ToListAsync();
     }

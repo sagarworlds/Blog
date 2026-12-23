@@ -57,11 +57,21 @@ export function app(): express.Express {
 
   // Optional reverse proxy for single-origin deployments (e.g. Docker Compose)
   const apiProxyTarget = process.env['API_URL'];
+  const siteUrl = (process.env['SITE_URL'] || '').replace(/\/$/, '');
   const backendPaths = ['/api', '/uploads', '/health', '/sitemap.xml', '/rss.xml', '/robots.txt'];
+
   if (apiProxyTarget) {
     const proxy = createBackendProxy(apiProxyTarget);
     server.use(backendPaths, proxy);
   } else {
+    // Serve environment-aware robots.txt even without an API proxy
+    server.get('/robots.txt', (req, res) => {
+      const origin = siteUrl || `${req.protocol}://${req.headers.host}`;
+      res.type('text/plain').send(
+        `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /login\n\nSitemap: ${origin}/sitemap.xml\n`
+      );
+    });
+
     // Prevent SSR catch-all from recursively rendering backend routes when API_URL is unset
     server.use(backendPaths, (_req, res) => {
       res.status(503).json({ message: 'Backend API proxy is not configured (set API_URL).' });

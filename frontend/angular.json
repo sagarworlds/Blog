@@ -36,6 +36,17 @@
               }
             ],
             "styles": [
+              "node_modules/@fontsource/inter/400.css",
+              "node_modules/@fontsource/inter/500.css",
+              "node_modules/@fontsource/inter/600.css",
+              "node_modules/@fontsource/inter/700.css",
+              "node_modules/@fontsource/outfit/400.css",
+              "node_modules/@fontsource/outfit/500.css",
+              "node_modules/@fontsource/outfit/600.css",
+              "node_modules/@fontsource/outfit/700.css",
+              "node_modules/@fontsource/outfit/800.css",
+              "node_modules/remixicon/fonts/remixicon.css",
+              "node_modules/quill/dist/quill.snow.css",
               "node_modules/highlight.js/styles/github-dark.css",
               "src/styles.css"
             ],
@@ -54,18 +65,6 @@
                   "with": "src/environments/environment.prod.ts"
                 }
               ],
-              "budgets": [
-                {
-                  "type": "initial",
-                  "maximumWarning": "750kB",
-                  "maximumError": "1.5MB"
-                },
-                {
-                  "type": "anyComponentStyle",
-                  "maximumWarning": "10kB",
-                  "maximumError": "20kB"
-                }
-              ],
               "optimization": {
                 "scripts": true,
                 "styles": {
@@ -74,6 +73,18 @@
                 },
                 "fonts": false
               },
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "1.2MB",
+                  "maximumError": "2MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "10kB",
+                  "maximumError": "20kB"
+                }
+              ],
               "outputHashing": "all"
             },
             "development": {
@@ -114,6 +125,10 @@
               }
             ],
             "styles": [
+              "node_modules/@fontsource/inter/400.css",
+              "node_modules/@fontsource/outfit/700.css",
+              "node_modules/remixicon/fonts/remixicon.css",
+              "node_modules/quill/dist/quill.snow.css",
               "node_modules/highlight.js/styles/github-dark.css",
               "src/styles.css"
             ],

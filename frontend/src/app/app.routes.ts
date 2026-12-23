@@ -4,6 +4,8 @@ import { PostDetailComponent } from './pages/post-detail/post-detail.component';
 import { SearchComponent } from './pages/search/search.component';
 import { ContactComponent } from './pages/contact/contact.component';
 import { LoginComponent } from './pages/login/login.component';
+import { ForgotPasswordComponent } from './pages/forgot-password/forgot-password.component';
+import { ResetPasswordComponent } from './pages/reset-password/reset-password.component';
 
 import { AdminLayoutComponent } from './admin/admin-layout/admin-layout.component';
 import { DashboardComponent } from './admin/dashboard/dashboard.component';
@@ -14,8 +16,9 @@ import { MessagesComponent } from './admin/messages/messages.component';
 import { CommentModerationComponent } from './admin/comment-moderation/comment-moderation.component';
 import { NewsletterAdminComponent } from './admin/newsletter-admin/newsletter-admin.component';
 import { ProfileComponent } from './admin/profile/profile.component';
+import { UsersComponent } from './admin/users/users.component';
 
-import { authGuard } from './core/guards/auth.guard';
+import { authGuard, adminGuard, editorOrAdminGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   // Public Routes
@@ -25,22 +28,25 @@ export const routes: Routes = [
   { path: 'search', component: SearchComponent },
   { path: 'contact', component: ContactComponent },
   { path: 'login', component: LoginComponent },
+  { path: 'forgot-password', component: ForgotPasswordComponent },
+  { path: 'reset-password', component: ResetPasswordComponent },
 
-  // Admin Protected Routes
+  // Protected Editorial / Admin Studio Routes
   {
     path: 'admin',
     component: AdminLayoutComponent,
     canActivate: [authGuard],
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      { path: 'dashboard', component: DashboardComponent },
+      { path: 'dashboard', component: DashboardComponent, canActivate: [editorOrAdminGuard] },
       { path: 'posts', component: PostListComponent },
       { path: 'posts/new', component: PostEditorComponent },
       { path: 'posts/edit/:id', component: PostEditorComponent },
-      { path: 'categories', component: CategoryManagerComponent },
-      { path: 'comments', component: CommentModerationComponent },
-      { path: 'messages', component: MessagesComponent },
-      { path: 'newsletter', component: NewsletterAdminComponent },
+      { path: 'categories', component: CategoryManagerComponent, canActivate: [editorOrAdminGuard] },
+      { path: 'comments', component: CommentModerationComponent, canActivate: [editorOrAdminGuard] },
+      { path: 'messages', component: MessagesComponent, canActivate: [editorOrAdminGuard] },
+      { path: 'newsletter', component: NewsletterAdminComponent, canActivate: [adminGuard] },
+      { path: 'users', component: UsersComponent, canActivate: [adminGuard] },
       { path: 'profile', component: ProfileComponent }
     ]
   },

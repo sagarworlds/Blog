@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { PostService } from '../../core/services/post.service';
+import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { DashboardStats, PostList } from '../../core/models/blog.models';
 
@@ -23,7 +24,7 @@ import { DashboardStats, PostList } from '../../core/models/blog.models';
           <div>
             <span class="stat-label">Total Posts</span>
             <h3 class="stat-value">{{ stats?.totalPosts ?? 0 }}</h3>
-            <span class="stat-sub">{{ stats?.publishedPosts ?? 0 }} published &bull; {{ stats?.draftPosts ?? 0 }} drafts</span>
+            <span class="stat-sub">{{ stats?.publishedPosts ?? 0 }} live &bull; {{ stats?.scheduledPosts ?? 0 }} scheduled &bull; {{ stats?.draftPosts ?? 0 }} drafts</span>
           </div>
         </div>
 
@@ -62,6 +63,15 @@ import { DashboardStats, PostList } from '../../core/models/blog.models';
             <span class="stat-sub">Active readers</span>
           </div>
         </div>
+
+        <div class="stat-card glass-card">
+          <div class="stat-icon icon-cyan"><i class="ri-team-line"></i></div>
+          <div>
+            <span class="stat-label">Editorial Team</span>
+            <h3 class="stat-value">{{ stats?.usersCount ?? 0 }}</h3>
+            <span class="stat-sub">Admin, editor &amp; author accounts</span>
+          </div>
+        </div>
       </div>
 
       <!-- Quick Action Buttons -->
@@ -70,6 +80,9 @@ import { DashboardStats, PostList } from '../../core/models/blog.models';
         <a routerLink="/admin/comments" class="btn btn-secondary"><i class="ri-chat-check-line"></i> Moderate Comments</a>
         <a routerLink="/admin/categories" class="btn btn-secondary"><i class="ri-folder-add-line"></i> Manage Categories</a>
         <a routerLink="/admin/messages" class="btn btn-secondary"><i class="ri-mail-open-line"></i> View Messages</a>
+        @if (authService.isAdmin()) {
+          <a routerLink="/admin/users" class="btn btn-secondary"><i class="ri-user-settings-line"></i> Manage Users</a>
+        }
       </div>
 
       <!-- Recent Posts Table -->
@@ -97,8 +110,8 @@ import { DashboardStats, PostList } from '../../core/models/blog.models';
                   <td class="font-bold">{{ p.title }}</td>
                   <td><span class="badge badge-primary">{{ p.categoryName }}</span></td>
                   <td>
-                    <span [class]="p.isPublished ? 'status-published' : 'status-draft'">
-                      {{ p.isPublished ? 'Published' : 'Draft' }}
+                    <span [class]="p.isScheduled ? 'status-scheduled' : (p.isPublished ? 'status-published' : 'status-draft')">
+                      {{ p.isScheduled ? 'Scheduled' : (p.isPublished ? 'Published' : 'Draft') }}
                     </span>
                   </td>
                   <td>{{ p.viewCount | number }}</td>
@@ -149,6 +162,7 @@ import { DashboardStats, PostList } from '../../core/models/blog.models';
     .icon-amber { background: linear-gradient(135deg, #f59e0b, #ea580c); }
     .icon-green { background: linear-gradient(135deg, #10b981, #059669); }
     .icon-pink { background: linear-gradient(135deg, #ec4899, #f43f5e); }
+    .icon-cyan { background: linear-gradient(135deg, #06b6d4, #6366f1); }
     .stat-label { font-size: 0.82rem; color: var(--text-secondary); }
     .stat-value { font-size: 1.75rem; margin: 0.15rem 0; }
     .stat-sub { font-size: 0.78rem; color: var(--text-muted); }
@@ -162,6 +176,7 @@ import { DashboardStats, PostList } from '../../core/models/blog.models';
     .admin-table th { color: var(--text-muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; }
     .font-bold { font-weight: 600; color: var(--text-primary); }
     .status-published { color: #34d399; background: rgba(16, 185, 129, 0.15); padding: 0.2rem 0.6rem; border-radius: var(--radius-full); font-size: 0.78rem; font-weight: 600; }
+    .status-scheduled { color: #38bdf8; background: rgba(56, 189, 248, 0.15); padding: 0.2rem 0.6rem; border-radius: var(--radius-full); font-size: 0.78rem; font-weight: 600; }
     .status-draft { color: #fbbf24; background: rgba(245, 158, 11, 0.15); padding: 0.2rem 0.6rem; border-radius: var(--radius-full); font-size: 0.78rem; font-weight: 600; }
     .action-icons { display: flex; gap: 0.65rem; }
     .btn-icon { color: var(--accent-primary); font-size: 1.15rem; }
@@ -170,6 +185,7 @@ import { DashboardStats, PostList } from '../../core/models/blog.models';
 export class DashboardComponent implements OnInit {
   private postService = inject(PostService);
   private toastService = inject(ToastService);
+  authService = inject(AuthService);
 
   stats: DashboardStats | null = null;
   recentPosts: PostList[] = [];

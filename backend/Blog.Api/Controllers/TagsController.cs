@@ -1,4 +1,5 @@
 using Blog.Core.DTOs;
+using Blog.Core.Entities;
 using Blog.Core.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +25,7 @@ public class TagsController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = AppRoles.AdminOrEditor)]
     public async Task<IActionResult> DeleteTag(int id)
     {
         var success = await _postRepository.DeleteTagAsync(id);
